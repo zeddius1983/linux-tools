@@ -1,0 +1,6 @@
+Select GPU runtime
+Which GPU stack should tandem.cpp be built for? This picks the base image and passthrough.
+setup,build,create
+arg|TANDEM_GPU
+CUDA 13|cuda13|NVIDIA CUDA 13.4 (upstream's tuned target), CDI nvidia.com/gpu=all (default)
+ROCm 7.2|rocm|ROCm 7.2.4 HIP, /dev/kfd + /dev/dri (less tuned upstream; no tandem-run)

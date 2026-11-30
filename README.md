@@ -83,6 +83,7 @@ reports from other distros are welcome.
 | [`lmstudio`](apps/lmstudio/README.md) | LM Studio desktop app (AMD or NVIDIA) |
 | [`openclaw`](apps/openclaw/README.md) | Personal AI agent — a gateway daemon and its CLI, or a node paired to someone else's gateway |
 | [`strata`](apps/strata/README.md) | Strata: Qwen3.8-Flash-Next (125B MoE) on one GPU plus RAM, OpenAI/Anthropic API |
+| [`tandem-cpp`](apps/tandem-cpp/README.md) | tandem.cpp: llama.cpp patched to run MoE models larger than VRAM (CUDA 13 or ROCm) |
 | [`unsloth`](apps/unsloth/README.md) | LLM fine-tuning on ROCm |
 | [`vllm`](apps/vllm/README.md) | OpenAI-compatible LLM inference server (AMD or NVIDIA) |
 
