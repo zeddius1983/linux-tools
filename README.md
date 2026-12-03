@@ -30,6 +30,8 @@ tools
 
 Move with `↑`/`↓`, switch category with `tab`, press **⏎** to install the selected app, and `?` for the full key list. Prefer the command line? `tools setup claude-code` does the same thing.
 
+Click a web link in the app's README panel to open it in your default browser.
+
 The first setup of an app pulls a base image and builds it, so give it a few minutes. When it finishes, the app is in your application menu and its commands are on your `PATH` — `claude`, `codex`, `nvtop`, whatever that app exports.
 
 ## What a setup looks like
@@ -82,6 +84,7 @@ reports from other distros are welcome.
 | [`llama-cpp`](apps/llama-cpp/README.md) | llama.cpp inference engine (ROCm 7.2, ROCm 10 or NVIDIA CUDA, plus Vulkan) |
 | [`lmstudio`](apps/lmstudio/README.md) | LM Studio desktop app (AMD or NVIDIA) |
 | [`openclaw`](apps/openclaw/README.md) | Personal AI agent — a gateway daemon and its CLI, or a node paired to someone else's gateway |
+| [`project-maya`](apps/project-maya/README.md) | Local LLM inference with browser chat and compatible APIs (AMD or NVIDIA) |
 | [`strata`](apps/strata/README.md) | Strata: Qwen3.8-Flash-Next (125B MoE) on one GPU plus RAM, OpenAI/Anthropic API |
 | [`unsloth`](apps/unsloth/README.md) | LLM fine-tuning on ROCm |
 | [`vllm`](apps/vllm/README.md) | OpenAI-compatible LLM inference server (AMD or NVIDIA) |

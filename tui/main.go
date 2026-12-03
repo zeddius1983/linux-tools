@@ -328,7 +328,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// leave the app at "checking…" until the next refresh).
 	if m.wiz != nil {
 		switch msg.(type) {
-		case actionDoneMsg, appUpdateMsg:
+		case actionDoneMsg, appUpdateMsg, browserOpenMsg:
 		default:
 			return m.wizardUpdate(msg)
 		}
@@ -381,6 +381,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.MouseWheelMsg:
 		return m.onWheel(msg)
+
+	case tea.MouseClickMsg:
+		return m, m.onClick(msg)
+
+	case browserOpenMsg:
+		if msg.err != nil {
+			m.status = fmt.Sprintf("could not open README link: %v", msg.err)
+			m.statusErr = true
+		}
 	}
 	return m, nil
 }
@@ -950,6 +959,7 @@ func (m *model) helpView() string {
 		{"PgDn / PgUp", "scroll the README panel"},
 		{"n", "switch the panel between README and release notes (notes first when an update is out)"},
 		{"wheel", "scroll the pane under the pointer"},
+		{"click", "open a README web link in the default browser"},
 		{"/", "filter within category"},
 		{"⏎ / s", "setup — install (removes existing box+image)"},
 		{"b", "build — image only"},

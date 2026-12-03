@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source_repo=/opt/project-maya.git
+data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/project-maya"
+workspace="$data_dir/${PROJECT_MAYA_BACKEND:?Missing Project Maya GPU backend}"
+mkdir -p "$workspace"
+workspace="$(cd "$workspace" && pwd -P)"
+
+# Keep the checkout path stable because Maya stores absolute paths in its configs.
+# Serialize checkout updates when two launches start at the same time.
+(
+    flock 9
+    revision="$(git -c safe.directory="$source_repo" --git-dir="$source_repo" rev-parse HEAD)"
+    if [[ ! -d "$workspace/.git" ]]; then
+        git -C "$workspace" init -q
+    fi
+    if [[ "$(git -C "$workspace" rev-parse --verify HEAD 2>/dev/null)" != "$revision" ]]; then
+        # Local fetch runs upload-pack separately, so trust the image-owned repo there as well.
+        git -C "$workspace" fetch --quiet --update-shallow \
+            --upload-pack="git -c safe.directory=$source_repo upload-pack" "$source_repo" HEAD
+        git -C "$workspace" checkout --quiet --detach --no-overwrite-ignore "$revision"
+    fi
+) 9>"$workspace/.linux-tools.lock"
+
+export MAYA_UPDATE_CHECK=0
+exec "$workspace/maya.sh" --backend "$PROJECT_MAYA_BACKEND" "$@"
