@@ -30,6 +30,8 @@ tools
 
 Move with `↑`/`↓`, switch category with `tab`, press **⏎** to install the selected app, and `?` for the full key list. Prefer the command line? `tools setup claude-code` does the same thing.
 
+Click a web link in the app's README panel to open it in your default browser.
+
 The first setup of an app pulls a base image and builds it, so give it a few minutes. When it finishes, the app is in your application menu and its commands are on your `PATH` — `claude`, `codex`, `nvtop`, whatever that app exports.
 
 ## What a setup looks like

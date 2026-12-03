@@ -285,6 +285,9 @@ the app list on the left. In a wizard it moves the cursor; toggling still takes
 a keypress, since a wheel click is too easy to fire by accident on a screen
 where every row changes what gets installed.
 
+Left-click an HTTP or HTTPS link in an app README to open it in the host's
+default browser. The dashboard uses `xdg-open` on the host.
+
 Over the app list one notch is one row. Terminals report a physical notch as a
 burst of events — usually three — which moved the selection several apps at a
 time, so events closer together than `wheelNotch` (60ms, `main.go`) in the same
