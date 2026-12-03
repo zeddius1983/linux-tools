@@ -1,0 +1,6 @@
+Select Project Maya release
+Choose a versioned release or latest for the newest one.
+setup,build
+arg|MAYA_REF
+items-cmd|{ printf '%s\n' latest; git ls-remote --refs --tags --sort=-version:refname https://github.com/mw00/project-maya.git 'v*' | sed -nE 's@.*refs/tags/(v[0-9]+\.[0-9]+\.[0-9]+)$@\1@p' | head -n 10; }
+notes-repo|mw00/project-maya

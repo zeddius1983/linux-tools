@@ -1,0 +1,6 @@
+Select GPU runtime
+Which GPU stack should Project Maya use?
+setup,build,create
+arg|MAYA_GPU
+AMD ROCm|hip|ROCm 7.2.4 with /dev/kfd and /dev/dri (default)
+NVIDIA CUDA|cuda|CUDA 12.9 with NVIDIA CDI
