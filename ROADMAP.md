@@ -20,6 +20,7 @@ Priority order within each section: highest first.
 - [x] `strata` — Strata local LLM server for Qwen3.8-Flash-Next (125B MoE; busiest experts on the GPU, the rest in RAM), OpenAI/Anthropic/Responses API + web chat; packages the upstream Terminal (signed install.sh at build time), engine fetched per card into shared `$HOME` (`hip-halo` on Strix Halo); GPU passthrough picker (AMD / NVIDIA CDI) and release picker
   - [ ] desktop app: `gui:` export of the per-GPU Tauri AppImage (`--appimage-extract-and-run`)
 - [x] `fastflowlm` — Ollama-style LLM runtime running fully on the AMD Ryzen AI NPU (XDNA2); XRT userspace from the lemonade PPA, release-picker wizard, `flm-doctor` host prerequisite check
+- [x] `loom` — AMD Loom (ROCm/hrx-system): compiler, runtime and `loom-serve` inference server with a native AMD GPU (libamdf, no ROCm), XDNA 2 NPU, Vulkan and CPU backends; checksum-verified SDK wheel from GitHub releases with a release picker, and a GPU / GPU + NPU device picker
 - [x] `openclaw` — personal AI assistant CLI + gateway; routes across AI providers, persistent memory, messaging integrations (release-picker wizard; `openclaw-service [gateway|node]` runs either role as a host systemd user unit, driven by `systemctl --user` straight from the box, so one box can be the mesh's gateway or a paired node)
 
 ## Development Tools

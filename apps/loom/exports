@@ -1,0 +1,10 @@
+bin:loom-serve
+bin:loom-fetch
+bin:loom-run
+bin:loom-benchmark
+bin:loom-compile
+bin:loom-link
+bin:loom-check
+bin:loom-test
+bin:loom-hf
+bin:amdf-info

@@ -1,0 +1,4 @@
+Check device access: `loom-run --list_devices=amdgpu` (or xdna / vulkan).
+Then fetch a model and serve it, e.g.:
+  loom-fetch huggingface:loom-fun/unsloth-Qwen3-0.6B-loom:chat --output=$HOME/loom-models/qwen3
+  loom-serve --device=amdgpu --model=$HOME/loom-models/qwen3
