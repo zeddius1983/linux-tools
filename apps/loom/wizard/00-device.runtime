@@ -1,0 +1,6 @@
+Select devices
+Which AMD devices should the Loom box get?
+setup,create
+param|LOOM_DEVICES
+AMD GPU|gpu|/dev/kfd and /dev/dri: amdgpu, Vulkan and CPU (default)
+AMD GPU + NPU|npu|Also /dev/accel/accel0 for XDNA 2; box creation fails without it

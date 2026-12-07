@@ -1,0 +1,6 @@
+Select Loom release
+Choose which Loom SDK release to install:
+setup,build
+arg|LOOM_REF
+releases|ROCm/hrx-system
+tag-match|^v[0-9]
