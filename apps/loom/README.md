@@ -74,7 +74,7 @@ loom-fetch huggingface:loom-fun/unsloth-Qwen3-0.6B-loom:chat \
 loom-serve --device=amdgpu --model="$HOME/loom-models/qwen3"
 ```
 
-Then open <http://127.0.0.1:8080/dashboard/chat.html>, or call the API:
+Then open the dashboard at <http://127.0.0.1:8080/>, or call the API:
 
 ```bash
 curl http://127.0.0.1:8080/v1/models
