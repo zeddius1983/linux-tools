@@ -95,6 +95,29 @@ Server notes:
 - Pass absolute paths to `--model`. `--model` runs inside the box, which has
   your home directory and `/tmp`, but not every host path.
 
+## Run a model on the NPU
+
+Install with `LOOM_DEVICES=npu` so the box can reach `/dev/accel/accel0`. A
+model runs on the NPU only if its package includes NPU code. As of v0.3.0 the
+loom-fun chat models don't: they load with `--device=xdna://0`, but the first
+request fails with `target_mismatch`. The SDK catalog's NPU model is
+**Qwen3-Embedding-0.6B**, which turns text into vectors for search and
+similarity:
+
+```bash
+loom-fetch --model=Qwen/Qwen3-Embedding-0.6B --preset=embedding \
+    --output="$HOME/loom-models/qwen3-embedding"
+loom-serve --model="$HOME/loom-models/qwen3-embedding/model.json" \
+    '--device=xdna://0?columns=8' --pool_backing=fixed --listen=127.0.0.1:8081
+
+curl http://127.0.0.1:8081/v1/embeddings -H 'Content-Type: application/json' \
+  -d '{"model":"Qwen/Qwen3-Embedding-0.6B","input":["The cat sat on the mat."]}'
+```
+
+The NPU needs `--pool_backing=fixed`. Without it, `loom-serve` fails with
+`no native memory route supports the complete pool scope`. `/v1/models` stays
+empty until the model has loaded. `/v1/status` shows it as `preparing` until then.
+
 ## Storage
 
 | Path | Contents |
