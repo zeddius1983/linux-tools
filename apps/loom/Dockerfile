@@ -41,12 +41,13 @@ RUN set -eu; \
     [ -n "$whl_asset" ] || { echo "no Linux hrx_loom wheel in release ${LOOM_REF}" >&2; exit 1; }; \
     [ -n "$sums_asset" ] || { echo "no SHA256SUMS in release ${LOOM_REF}" >&2; exit 1; }; \
     whl="${whl_asset%% *}"; whl_url="${whl_asset#* }"; sums_url="${sums_asset#* }"; \
-    mkdir /tmp/loom && cd /tmp/loom; \
+    mkdir /tmp/loom; cd /tmp/loom; \
     echo "==> Downloading ${whl_url}"; \
     curl -fsSL -o "$whl" "$whl_url"; \
     curl -fsSL -o SHA256SUMS "$sums_url"; \
     awk -v f="$whl" '$2 == f' SHA256SUMS > wheel.sha256; \
-    test -s wheel.sha256 && sha256sum -c wheel.sha256; \
+    [ -s wheel.sha256 ] || { echo "SHA256SUMS has no entry for ${whl}" >&2; exit 1; }; \
+    sha256sum -c wheel.sha256; \
     python3 -m venv /opt/loom; \
     /opt/loom/bin/pip install --no-cache-dir --disable-pip-version-check "./${whl}[hf]"; \
     cd / && rm -rf /tmp/loom
