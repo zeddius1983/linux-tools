@@ -101,7 +101,8 @@ reports from other distros are welcome.
 | [`opencode`](apps/opencode/README.md) | OpenCode agent CLI, with a release picker and automatic detection of local LLM servers |
 | [`pi`](apps/pi/README.md) | Pi: minimal, extensible coding agent (TypeScript extensions), with a release picker |
 | [`orca`](apps/orca/README.md) | Orca desktop IDE: a fleet of coding agents in parallel worktrees, with a release picker |
-| [`antigravity`](apps/antigravity/README.md) | Antigravity CLI (`agy`) *(unmaintained)* |
+| [`antigravity-cli`](apps/antigravity-cli/README.md) | Google Antigravity CLI (`agy`), with a release picker |
+| [`antigravity-app`](apps/antigravity-app/README.md) | Google Antigravity desktop app (2.0), with a release picker |
 | [`dev-toolbox`](apps/dev-toolbox/README.md) | Node, Python, Go, Rust, JVM toolchains and language servers, pick-and-mix |
 | [`jetbrains-toolbox`](apps/jetbrains-toolbox/README.md) | JetBrains Toolbox app |
 
