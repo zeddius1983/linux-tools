@@ -30,7 +30,8 @@ Priority order within each section: highest first.
 - [x] `codex-cli` — OpenAI Codex CLI (latest/recent stable release picker, cache-safe rebuilds, optional built-in and tmux gruvbox status lines)
 - [x] `copilot-cli` — GitHub Copilot CLI
 - [x] `copilot-app` — GitHub Copilot desktop app (Tauri); official `.deb` from `github/app`'s latest release, rebuilt on every setup; shares `~/.copilot/` with `copilot-cli`
-- [x] `antigravity` — Google Antigravity AI CLI (agy) *(unmaintained: greyed out in the dashboard)*
+- [x] `antigravity-cli` — Google Antigravity CLI (`agy`), with a GitHub Releases version picker (`google-antigravity/antigravity-cli`); replaces legacy `antigravity` via `renamed-from`
+- [x] `antigravity-app` — Google Antigravity desktop app (2.0, Electron), with a release picker over Google's auto-updater feed and `gui:`/`bin:` exports
 - [x] `dev-toolbox` SDKMAN/Java support — project JDK management moved out of `jetbrains-toolbox`
 - [x] `orca` — ADE for driving a fleet of parallel coding agents (Claude Code, Codex, opencode, Copilot), each in its own git worktree (https://github.com/stablyai/orca); official `.deb` with a release picker (`tag-match|` filters out the repo's Android pre-releases), `app:` + `bin:orca-ide` (CLI) exports, `gh` in the image
   - [x] Host terminals by default: the launcher sets `SHELL` to `orca-host-shell` (host login shell; `orca-host-zsh`/`-bash` for a fixed one), which Orca's Custom shell setting still overrides

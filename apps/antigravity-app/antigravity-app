@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Rootless Podman/Distrobox containers cannot use Electron's SUID chrome-sandbox.
+exec /opt/antigravity-app/antigravity --no-sandbox "$@"
