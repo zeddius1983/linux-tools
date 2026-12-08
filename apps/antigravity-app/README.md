@@ -22,7 +22,7 @@ tools setup antigravity-app AGY_APP_RELEASE=2.39.0   # pin a specific release
 
 | Entry | What it does |
 |---|---|
-| **Antigravity** (menu) | Launches the Antigravity desktop app |
+| **Antigravity App** (menu) | Launches the Antigravity desktop app |
 | `antigravity-app` (host `PATH`) | Launches the desktop app from a terminal |
 
 ```bash
