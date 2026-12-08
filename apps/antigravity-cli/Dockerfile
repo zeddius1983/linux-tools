@@ -60,3 +60,9 @@ RUN echo "==> Installing Antigravity CLI ${AGY_CLI_RELEASE} (cache-bust: ${CACHE
     && ver="$(/usr/bin/agy --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)" \
     && echo "${ver:-$tag}" > /usr/share/linux-tools/release \
     && test -s /usr/share/linux-tools/release
+
+# Optional host integrations, wired up by wizard/01-statusline.packages.
+# Writes to ~/.gemini/antigravity-cli/ on the host via the shared home.
+COPY antigravity-cli-install /usr/bin/antigravity-cli-install
+COPY statusline.sh /usr/share/antigravity-cli/statusline.sh
+RUN chmod 0755 /usr/bin/antigravity-cli-install /usr/share/antigravity-cli/statusline.sh

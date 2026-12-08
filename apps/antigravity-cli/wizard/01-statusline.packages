@@ -1,0 +1,5 @@
+Optional Antigravity CLI Integrations
+Select host integrations to enable (reselecting updates them):
+setup
+param|STATUSLINE
+statusline|statusline|Powerline status line in ~/.gemini/antigravity-cli|off|~/.gemini/antigravity-cli/statusline.sh
