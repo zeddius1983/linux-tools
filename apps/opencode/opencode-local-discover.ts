@@ -20,12 +20,12 @@ const FALLBACK_CONTEXT = 32768
 interface FoundModel {
   id: string
   apiID: string
+  context: number
 }
 
 interface Server {
   port: number
   label: string
-  context: number
   models: FoundModel[]
 }
 
@@ -97,6 +97,11 @@ function shortName(id: string) {
   return id.split("/").pop()!.replace(/\.gguf$/, "")
 }
 
+function contextTokens(value: unknown) {
+  const tokens = typeof value === "string" ? Number(value) : value
+  return typeof tokens === "number" && Number.isSafeInteger(tokens) && tokens > 0 ? tokens : undefined
+}
+
 async function probe(port: number, session: Session | undefined, previous: Server | undefined) {
   const base = `http://127.0.0.1:${port}`
   try {
@@ -120,7 +125,7 @@ async function probe(port: number, session: Session | undefined, previous: Serve
       const names = (running?.models ?? []).map((model: any) => String(model.name))
       const serve = session?.command.indexOf("serve") ?? -1
       loaded = names.length ? names : serve >= 0 ? [session!.command[serve + 1]] : []
-      context = Number(flagValue(session, ["--ctx-len"])) || undefined
+      context = contextTokens(flagValue(session, ["--ctx-len"]))
     } else if (res.headers.get("server")?.toLowerCase() === "llama.cpp") {
       label = `llama.cpp (port ${port})`
       const props: any = await getJSON(`${base}/props`).catch((error) => {
@@ -128,15 +133,25 @@ async function probe(port: number, session: Session | undefined, previous: Serve
         // context than the server has.
         if (error?.name === "TimeoutError") throw error
       })
-      context = props?.default_generation_settings?.n_ctx
+      context = contextTokens(props?.default_generation_settings?.n_ctx)
     }
 
     if (!loaded.length) return undefined
+    const cardsByID = new Map(cards.map((card) => [String(card.id), card]))
     return {
       port,
       label,
-      context: context ?? (Number(cards[0]?.meta?.n_ctx) || FALLBACK_CONTEXT),
-      models: loaded.map((apiID) => ({ id: shortName(apiID), apiID })),
+      models: loaded.map((apiID) => {
+        const card = cardsByID.get(apiID)
+        return {
+          id: shortName(apiID),
+          apiID,
+          context: context
+            ?? contextTokens(card?.context_length)
+            ?? contextTokens(card?.meta?.n_ctx)
+            ?? FALLBACK_CONTEXT,
+        }
+      }),
     }
   } catch (error) {
     // A server busy generating can be too slow to answer. It is still there, and
@@ -172,8 +187,8 @@ export default Plugin.define({
             capabilities: { ...base.capabilities, tools: true, input: ["text"] },
             limit: {
               ...base.limit,
-              context: server.context,
-              output: Math.min(16384, Math.floor(server.context / 4)),
+              context: model.context,
+              output: Math.min(16384, Math.floor(model.context / 4)),
             },
           }
         })

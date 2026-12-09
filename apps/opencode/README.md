@@ -74,8 +74,8 @@ shows up or disappears within that time. Pick one with `/models` in the TUI, or
 | Server | How it is found | Models shown | Context size from |
 |---|---|---|---|
 | llama.cpp | `/v1/models` | The loaded model | The server (`/props`) |
-| FastFlowLM | `/v1/models`, then `/api/ps` | Only the loaded model, not its whole catalog | `--ctx-len` in the `llmctl` session; 32768 if started by hand |
-| Strata, others | `/v1/models` | What the server lists | The server's `/v1/models`, or 32768 |
+| FastFlowLM | `/v1/models`, then `/api/ps` | Only the loaded model, not its whole catalog | `--ctx-len` in the `llmctl` session, otherwise the model card or 32768 |
+| Loom, Strata, others | `/v1/models` | What the server lists | Each model card's `context_length` or `meta.n_ctx`, otherwise 32768 |
 
 Ports checked: **8000-8099** (llama.cpp, and Strata's 8080), **52625-52634**
 (FastFlowLM's default 52625 and the ports after it), and any port an `llmctl`
