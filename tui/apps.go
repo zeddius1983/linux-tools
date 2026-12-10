@@ -47,7 +47,7 @@ func (a App) Label() string {
 }
 
 // ImageName mirrors image_name() in lib/helpers.sh.
-func (a App) ImageName() string { return "linux-tools/" + a.Name + ":latest" }
+func (a App) ImageName() string { return "homelab/" + a.Name + ":latest" }
 
 // BoxName mirrors box_name() in lib/helpers.sh.
 func (a App) BoxName() string { return a.Name + "-box" }
@@ -180,7 +180,7 @@ func readTrimmed(path string) string {
 // keeps the binary usable when the runtime is unreachable (e.g. when it is run
 // from inside a container during development).
 //
-// Both runtimes are tried, in the order tools.sh picks them: a host with only
+// Both runtimes are tried, in the order homelab.sh picks them: a host with only
 // Docker installed builds fine through the backend, and querying podman alone
 // would report every one of its images as not built.
 func podmanImages() map[string]string {
@@ -202,7 +202,7 @@ func podmanImages() map[string]string {
 		id = strings.TrimPrefix(strings.TrimSpace(id), "sha256:")
 		out[ref] = id
 		// Podman reports locally-built images with a "localhost/" prefix
-		// ("localhost/linux-tools/comfyui:latest"), while image_name() in
+		// ("localhost/homelab/comfyui:latest"), while image_name() in
 		// lib/helpers.sh produces the unprefixed form. Index both so the
 		// lookup matches either way.
 		out[strings.TrimPrefix(ref, "localhost/")] = id

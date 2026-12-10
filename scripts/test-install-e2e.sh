@@ -17,8 +17,8 @@
 # untouched.
 #
 # The temporary HOME is not optional. --prefix moves the release directory, but
-# the `tools` command itself is always linked into $HOME/.local/bin — so
-# without this the test would repoint a developer's own `tools` at a directory
+# the `homelab` command itself is always linked into $HOME/.local/bin — so
+# without this the test would repoint a developer's own `homelab` at a directory
 # it then deletes, leaving them with a dangling command.
 #
 # Usage: scripts/test-install-e2e.sh
@@ -39,7 +39,7 @@ SERVER_PID=""
 PORT=""
 
 REAL_HOME="$HOME"
-REAL_TOOLS_LINK="$(readlink "$HOME/.local/bin/tools" 2>/dev/null || true)"
+REAL_TOOLS_LINK="$(readlink "$HOME/.local/bin/homelab" 2>/dev/null || true)"
 
 DIRTIED=""   # tracked file the packaging test edits, restored on the way out
 
@@ -63,8 +63,8 @@ check() {  # check <description> <expected> <actual>
     if [[ "$2" == "$3" ]]; then ok "$1"; else bad "$1 (want '$2', got '$3')"; fi
 }
 
-# The installed tree's own tools.sh, which is what a user would be running.
-tools() { "$PREFIX/current/tools.sh" "$@"; }
+# The installed tree's own homelab.sh, which is what a user would be running.
+homelab() { "$PREFIX/current/homelab.sh" "$@"; }
 
 # ── The binary must come from the same source as the tarball ────────────────
 
@@ -85,15 +85,15 @@ grep -q "$MARKER" "$DIRTIED" || bad "could not plant the marker — has tui/main
 
 ./scripts/package.sh "v$NEW" "$WORK/dist-dirty" >/dev/null
 mkdir -p "$WORK/dirty"
-tar -xzf "$WORK/dist-dirty/linux-tools-linux-amd64.tar.gz" -C "$WORK/dirty" --strip-components=1
+tar -xzf "$WORK/dist-dirty/homelab-linux-amd64.tar.gz" -C "$WORK/dirty" --strip-components=1
 
 # Both files must exist before anything is concluded from them. A grep against
 # a missing path exits non-zero, which reads exactly like "marker absent" — so
 # without these the test would pass while checking nothing at all.
 src="$WORK/dirty/tui/main.go"
-bin="$WORK/dirty/tui/tools-tui"
+bin="$WORK/dirty/tui/homelab-tui"
 [[ -f "$src" ]] || bad "no tui/main.go in the tarball"
-[[ -f "$bin" ]] || bad "no tui/tools-tui in the tarball"
+[[ -f "$bin" ]] || bad "no tui/homelab-tui in the tarball"
 command -v strings >/dev/null || bad "strings(1) is needed for this check"
 
 if [[ -f "$src" ]]; then
@@ -130,7 +130,7 @@ for v in "$OLD" "$NEW"; do
 done
 ok "built both releases"
 
-# From here on every install runs against a throwaway HOME, so the `tools`
+# From here on every install runs against a throwaway HOME, so the `homelab`
 # symlink and completion files land inside $WORK. Packaging happens first, on
 # purpose: it needs the real Go module and build caches.
 export HOME="$FAKE_HOME"
@@ -189,18 +189,18 @@ PY
 PORT="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')"
 python3 "$WORK/server.py" "$SERVE" "v$NEW" "$PORT" &
 SERVER_PID=$!
-export LT_RELEASES_URL="http://127.0.0.1:$PORT/releases"
+export HL_RELEASES_URL="http://127.0.0.1:$PORT/releases"
 
 # Wait for it to accept connections rather than guessing at a sleep.
 for _ in $(seq 1 50); do
-    curl -fsS -o /dev/null "$LT_RELEASES_URL/latest" 2>/dev/null && break
+    curl -fsS -o /dev/null "$HL_RELEASES_URL/latest" 2>/dev/null && break
     sleep 0.1
 done
 
 step "Fresh install with no --version (resolves 'latest' through the redirect)"
 ./install.sh --prefix "$PREFIX" --no-modify-rc --skip-checks >"$WORK/log1" 2>&1 \
     || { cat "$WORK/log1"; bad "install failed"; }
-check "installed the newest release" "$NEW" "$(tools version | head -1 | awk '{print $2}')"
+check "installed the newest release" "$NEW" "$(homelab version | head -1 | awk '{print $2}')"
 grep -q "latest is v$NEW" "$WORK/log1" && ok "resolved the tag from the redirect" \
     || bad "did not resolve the tag from the redirect"
 grep -q "Verifying checksum" "$WORK/log1" && ok "verified SHA256SUMS" \
@@ -209,27 +209,27 @@ grep -q "Verifying checksum" "$WORK/log1" && ok "verified SHA256SUMS" \
 step "Pinned install of an older release"
 ./install.sh --prefix "$PREFIX" --version "v$OLD" --no-modify-rc --skip-checks >"$WORK/log2" 2>&1 \
     || { cat "$WORK/log2"; bad "pinned install failed"; }
-check "installed the pinned release" "$OLD" "$(tools version | head -1 | awk '{print $2}')"
+check "installed the pinned release" "$OLD" "$(homelab version | head -1 | awk '{print $2}')"
 
-step "tools update returns to the newest release"
-tools update >"$WORK/log3" 2>&1 || { cat "$WORK/log3"; bad "update failed"; }
-check "update moved forward" "$NEW" "$(tools version | head -1 | awk '{print $2}')"
+step "homelab update returns to the newest release"
+homelab update >"$WORK/log3" 2>&1 || { cat "$WORK/log3"; bad "update failed"; }
+check "update moved forward" "$NEW" "$(homelab version | head -1 | awk '{print $2}')"
 
-step "tools update --version rolls back without downloading"
-tools update --version "v$OLD" >"$WORK/log4" 2>&1 || { cat "$WORK/log4"; bad "rollback failed"; }
-check "rolled back" "$OLD" "$(tools version | head -1 | awk '{print $2}')"
+step "homelab update --version rolls back without downloading"
+homelab update --version "v$OLD" >"$WORK/log4" 2>&1 || { cat "$WORK/log4"; bad "rollback failed"; }
+check "rolled back" "$OLD" "$(homelab version | head -1 | awk '{print $2}')"
 grep -q "already installed" "$WORK/log4" && ok "reused the tree on disk, no download" \
     || bad "re-downloaded a version it already had"
 
-step "tools update --check reports both versions"
-out="$(tools update --check 2>&1 || true)"
+step "homelab update --check reports both versions"
+out="$(homelab update --check 2>&1 || true)"
 grep -q "installed: $OLD" <<<"$out" && ok "reports the installed version" \
     || bad "does not report the installed version"
 grep -q "latest:    v$NEW" <<<"$out" && ok "reports the latest version" \
     || bad "does not report the latest version"
 
 step "A corrupted download is refused"
-printf 'not a tarball' >> "$SERVE/download/v$NEW/linux-tools-linux-amd64.tar.gz"
+printf 'not a tarball' >> "$SERVE/download/v$NEW/homelab-linux-amd64.tar.gz"
 if ./install.sh --prefix "$PREFIX" --version "v$NEW" --force --no-modify-rc --skip-checks \
         >"$WORK/log5" 2>&1; then
     bad "installed a tarball whose checksum does not match"
@@ -237,7 +237,7 @@ else
     grep -q "checksum mismatch" "$WORK/log5" && ok "refused on checksum mismatch" \
         || { cat "$WORK/log5"; bad "failed, but not because of the checksum"; }
 fi
-check "left the working install in place" "$OLD" "$(tools version | head -1 | awk '{print $2}')"
+check "left the working install in place" "$OLD" "$(homelab version | head -1 | awk '{print $2}')"
 
 step "A tag that does not exist fails clearly"
 if ./install.sh --prefix "$PREFIX" --version v2099.01.1 --no-modify-rc --skip-checks \
@@ -249,8 +249,8 @@ else
 fi
 
 step "The developer's own installation was left alone"
-now="$(readlink "$REAL_HOME/.local/bin/tools" 2>/dev/null || true)"
-check "real tools link unchanged" "$REAL_TOOLS_LINK" "$now"
+now="$(readlink "$REAL_HOME/.local/bin/homelab" 2>/dev/null || true)"
+check "real homelab link unchanged" "$REAL_TOOLS_LINK" "$now"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 ((fail == 0))

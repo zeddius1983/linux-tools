@@ -8,7 +8,7 @@
 # handler instead whose Exec is the `bin:` export in ~/.local/bin: that wrapper
 # runs on the host directly and re-dispatches through distrobox-host-exec from
 # inside any other box, and $HOME is the same path everywhere. Named
-# copilot-app-box-*.desktop so `tools rm` removes it with the other exports.
+# copilot-app-box-*.desktop so `homelab rm` removes it with the other exports.
 
 apps="$HOME/.local/share/applications"
 schemes="github-app ghapp gh"
@@ -30,7 +30,7 @@ fi
 # the reasoning; the file is rewritten only if something changes.
 mimeapps="$HOME/.config/mimeapps.list"
 mkdir -p "$HOME/.config"
-# Held around the whole read-edit-replace, under a lock every linux-tools
+# Held around the whole read-edit-replace, under a lock every homelab
 # launcher that edits this file shares (apps/telegram/telegram-desktop,
 # apps/copilot-app/copilot-app), so two starting at once can't each write a
 # copy that lacks the other's keys.
@@ -60,7 +60,7 @@ mkdir -p "$HOME/.config"
             else if (!seen) { print ""; print "[Default Applications]"; flush() }
         }
     ' "$mimeapps" > "$tmp" && if cmp -s "$tmp" "$mimeapps"; then rm -f "$tmp"; else mv -f "$tmp" "$mimeapps"; fi
-) 9>"$mimeapps.linux-tools.lock"
+) 9>"$mimeapps.homelab.lock"
 
 # A link starts the app detached and returns. Otherwise whatever opened it
 # waits for as long as the app runs: xdg-open in another box blocks on

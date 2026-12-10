@@ -3,7 +3,7 @@
 # Both build args come from the setup wizard:
 #   wizard/00-gpu.runtime      -> COMFY_GPU  (also selects create_flags.<value>)
 #   wizard/01-release.buildarg -> COMFY_REF
-# Both have defaults, so a non-interactive `tools setup comfyui` still builds the
+# Both have defaults, so a non-interactive `homelab setup comfyui` still builds the
 # AMD variant at master exactly as before the wizard existed.
 #
 # The base image is chosen by `FROM base-${COMFY_GPU}`. Buildah/podman prunes
@@ -40,7 +40,7 @@ RUN echo nvidia > /etc/comfyui-gpu
 FROM base-${COMFY_GPU} AS comfyui
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 # Above ARG COMFY_REF so a release change keeps this layer cached.
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
@@ -56,7 +56,7 @@ RUN git clone --depth=1 --branch "${COMFY_REF}" \
 # What was installed, for the dashboard's update check (read back by
 # record_install in lib/commands.sh): the release tag as picked, or "master",
 # which the dashboard treats as a branch and never calls out of date.
-RUN mkdir -p /usr/share/linux-tools && echo "${COMFY_REF}" > /usr/share/linux-tools/release
+RUN mkdir -p /usr/share/homelab && echo "${COMFY_REF}" > /usr/share/homelab/release
 
 WORKDIR /opt/ComfyUI
 # torch/torchvision/torchaudio are already satisfied by the stage above, so this
@@ -81,7 +81,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         python3-gi gir1.2-gtk-3.0 \
         gir1.2-ayatanaappindicator3-0.1 libayatana-appindicator3-1 \
     && rm -rf /var/lib/apt/lists/*
-# The tray uses the same icon.svg that tools.sh gives the desktop entry, so the
+# The tray uses the same icon.svg that homelab.sh gives the desktop entry, so the
 # menu and the panel always match. It is staged into the shared $HOME at runtime
 # by comfyui-tray rather than read from here — the panel that draws it runs on
 # the host and cannot see this path. Vector, so it needs no size-specific

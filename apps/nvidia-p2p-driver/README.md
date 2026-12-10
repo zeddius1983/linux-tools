@@ -24,7 +24,7 @@ built the host kernel:
   the module is built with the LLVM toolchain (`clang`/`lld`/`llvm`).
 - **`Dockerfile.ubuntu`**: Debian/Ubuntu GCC-built kernels.
 
-`tools build` auto-selects via the host's distro family. **You cannot build for a
+`homelab build` auto-selects via the host's distro family. **You cannot build for a
 CachyOS kernel from an Ubuntu/GCC container** — that's the whole reason for the split.
 
 ## Requirements
@@ -42,7 +42,7 @@ CachyOS kernel from an Ubuntu/GCC container** — that's the whole reason for th
 ## Install
 
 ```bash
-tools setup nvidia-p2p-driver     # builds the Arch/Ubuntu build box
+homelab setup nvidia-p2p-driver     # builds the Arch/Ubuntu build box
 nvidia-p2p-build                  # compile + install modules onto the host
 # reboot to load the patched module (the live driver can't be hot-swapped)
 ```
@@ -74,10 +74,10 @@ The fork branch is a build arg. To target another driver:
 
 ```bash
 # edit apps/nvidia-p2p-driver/Dockerfile.arch → ARG P2P_BRANCH=<branch>
-tools setup nvidia-p2p-driver
+homelab setup nvidia-p2p-driver
 # or one-off:
 distrobox-host-exec podman build --build-arg P2P_BRANCH=<branch> \
-    -f Dockerfile.arch -t linux-tools/nvidia-p2p-driver:latest .
+    -f Dockerfile.arch -t homelab/nvidia-p2p-driver:latest .
 ```
 
 ## Storage / files

@@ -174,7 +174,7 @@ func TestTrackUnknown(t *testing.T) {
 func TestLoadInstallRecord(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", dir)
-	rec := filepath.Join(dir, "linux-tools", "installed")
+	rec := filepath.Join(dir, "homelab", "installed")
 	if err := os.MkdirAll(rec, 0o755); err != nil {
 		t.Fatal(err)
 	}

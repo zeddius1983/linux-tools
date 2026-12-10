@@ -13,7 +13,7 @@ binaries and their `.desktop` files appear on the host immediately.
 ## Install
 
 ```bash
-tools setup jetbrains-toolbox
+homelab setup jetbrains-toolbox
 ```
 
 Toolbox only manages the JetBrains GUI app and IDE lifecycle. Install language

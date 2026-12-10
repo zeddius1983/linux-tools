@@ -5,12 +5,12 @@
 # is in a user namespace of its own, and the kernel refuses those reads on any
 # process outside it, whatever the UID or container capabilities. Run in the box,
 # gputaskman lists no GPU users at all. So the bundle is copied to the shared
-# $HOME, once per release, and started on the host. `tools rm` deletes the copy
+# $HOME, once per release, and started on the host. `homelab rm` deletes the copy
 # (apps/gputaskman/host-paths).
 set -euo pipefail
 
 bundle=/opt/gputaskman
-release="$(cat /usr/share/linux-tools/release)"
+release="$(cat /usr/share/homelab/release)"
 root="$HOME/.local/share/gputaskman"
 target="$root/$release"
 

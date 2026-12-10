@@ -42,15 +42,15 @@ tracks the new driver version. Verify with `nvidia-ctk cdi list` (should show
 ## Install
 
 ```bash
-tools setup lmstudio
+homelab setup lmstudio
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help lmstudio` lists the parameters
+nothing and runs straight through. `homelab help lmstudio` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup lmstudio LMSTUDIO_GPU=nvidia
+homelab setup lmstudio LMSTUDIO_GPU=nvidia
 ```
 
 Pick your GPU vendor when the wizard prompts. `setup` removes any existing box
@@ -100,12 +100,12 @@ container via Distrobox home sharing):
 - `~/.lmstudio/.internal/extensions/backends/` — extracted inference engines
 - `~/.lmstudio/settings.json` — app settings incl. selected runtime
 
-Because it's the host home, models and settings survive `tools rm lmstudio` and
-`tools setup lmstudio` rebuilds, and are shared if you switch GPU vendors.
+Because it's the host home, models and settings survive `homelab rm lmstudio` and
+`homelab setup lmstudio` rebuilds, and are shared if you switch GPU vendors.
 
 ## Notes
 
-- **Switching vendors:** re-run `tools setup lmstudio` and pick the other option.
+- **Switching vendors:** re-run `homelab setup lmstudio` and pick the other option.
   Only the container's GPU passthrough changes; your models/settings in
   `~/.lmstudio/` are untouched.
 - **NVIDIA requires the CDI spec.** If `/etc/cdi/nvidia.yaml` is missing, box

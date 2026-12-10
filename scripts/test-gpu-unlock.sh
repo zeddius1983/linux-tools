@@ -41,7 +41,7 @@ run_host() {
     bash -c 'source "$1"; ROOT="$2"; shift 2; "$@"' \
         _ "$app/gpu-unlock-host" "${GPU_UNLOCK_TEST_ROOT_PATH:-$work/host}" "$@"
 }
-config="$work/host/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf"
+config="$work/host/etc/modprobe.d/zz-homelab-gpu-unlock.conf"
 staging="$work/staging"
 mkdir -p "$staging/module" "$staging/payload/usr/lib/firmware/gpu-unlock/610.43.03" \
     "$staging/payload/usr/share/licenses/gpu-unlock" "$staging/payload/usr/share/licenses/gpu-unlock-firmware"
@@ -53,7 +53,7 @@ chown -R 2001:2002 "$staging"
 chmod -R 777 "$staging"
 : > "$GPU_UNLOCK_TEST_LOG"
 run_host install_host "$GPU_UNLOCK_TEST_KVER" "$staging" mkinitcpio > "$work/output"
-[[ -f "$work/host/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/linux-tools-gpu-unlock/gpu_unlock.ko" ]] || fail 'module was not staged'
+[[ -f "$work/host/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/homelab-gpu-unlock/gpu_unlock.ko" ]] || fail 'module was not staged'
 grep -qx 'options gpu_unlock targets=' "$config" || fail 'installation must start disabled'
 expect_line "depmod $GPU_UNLOCK_TEST_KVER"
 expect_line 'mkinitcpio -P'
@@ -119,15 +119,15 @@ for tool in update-initramfs dracut; do
         update-initramfs) expect_line "update-initramfs -u -k $GPU_UNLOCK_TEST_KVER" ;;
         dracut)
             expect_line "dracut --force --kver $GPU_UNLOCK_TEST_KVER"
-            [[ -x "$work/host-$tool/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/module-setup.sh" ]] || fail 'missing dracut module'
-            [[ ! -f "$work/host-$tool/etc/dracut.conf.d/linux-tools-gpu-unlock.conf" ]] || fail 'must not force dracut'
+            [[ -x "$work/host-$tool/usr/lib/dracut/modules.d/01homelab-gpu-unlock/module-setup.sh" ]] || fail 'missing dracut module'
+            [[ ! -f "$work/host-$tool/etc/dracut.conf.d/homelab-gpu-unlock.conf" ]] || fail 'must not force dracut'
             ;;
     esac
 done
 # Failure of an earlier kernel cannot be hidden by a later kernel succeeding.
-printf 'update-initramfs\n' > "$work/host/var/lib/linux-tools/gpu-unlock/initramfs-tool"
+printf 'update-initramfs\n' > "$work/host/var/lib/homelab/gpu-unlock/initramfs-tool"
 mkdir -p "$work/host/lib/modules/second-test"
-touch "$work/host/var/lib/linux-tools/gpu-unlock/kernels/second-test"
+touch "$work/host/var/lib/homelab/gpu-unlock/kernels/second-test"
 rm -f "$GPU_UNLOCK_TEST_ONCE"
 if GPU_UNLOCK_TEST_FAIL_REBUILD=once run_host set_targets all > "$work/error" 2>&1; then fail 'multi-kernel rebuild failure swallowed'; fi
 grep -qx 'options gpu_unlock targets=' "$config" || fail 'multi-kernel failure did not roll back'
@@ -136,11 +136,11 @@ grep -qx 'options gpu_unlock targets=' "$config" || fail 'multi-kernel failure d
 # preserve firmware used by another DKMS installation and unrelated config.
 printf 'quiet gpu_unlock.targets=all\n' > "$work/host/proc/cmdline"
 mkdir -p "$work/host/var/lib/dkms/gpu-unlock" "$work/host/etc/dracut.conf.d"
-printf 'unrelated\n' > "$work/host/etc/dracut.conf.d/linux-tools-gpu-unlock.conf"
+printf 'unrelated\n' > "$work/host/etc/dracut.conf.d/homelab-gpu-unlock.conf"
 if run_host set_targets all > "$work/error" 2>&1; then fail 'conflicting boot option accepted'; fi
 run_host uninstall_host > "$work/output"
-[[ ! -f "$config" && ! -d "$work/host/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/linux-tools-gpu-unlock" ]] || fail 'uninstall left owned files'
-[[ -f "$work/host/etc/dracut.conf.d/linux-tools-gpu-unlock.conf" ]] || fail 'uninstall removed unowned dracut config'
+[[ ! -f "$config" && ! -d "$work/host/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/homelab-gpu-unlock" ]] || fail 'uninstall left owned files'
+[[ -f "$work/host/etc/dracut.conf.d/homelab-gpu-unlock.conf" ]] || fail 'uninstall removed unowned dracut config'
 [[ -d "$work/host/var/lib/dkms/gpu-unlock" && -d "$work/host/usr/lib/firmware/gpu-unlock" ]] || fail 'uninstall damaged separate DKMS installation'
 GPU_UNLOCK_TEST_ROOT_PATH="$work/host-dracut" run_host uninstall_host > "$work/output"
 [[ ! -d "$work/host-dracut/usr/lib/firmware/gpu-unlock" ]] || fail 'normal uninstall kept owned firmware'
@@ -180,7 +180,7 @@ make_host "$work/umask-host"
 )
 [[ "$(cat "$work/depmod-umask")" == 0022 ]] || fail 'privileged helper kept the bootstrap umask'
 
-bash -c 'set -eu; KERNELVERSION=test; MODULES=(ext4 gpu_unlock nvidia nvidia_modeset); FILES=(); source "$1"; [[ "${MODULES[*]}" == "ext4 gpu_unlock nvidia nvidia_modeset" ]]; [[ "${FILES[*]}" == /etc/modprobe.d/zz-linux-tools-gpu-unlock.conf ]]' _ "$app/boot/mkinitcpio.conf"
+bash -c 'set -eu; KERNELVERSION=test; MODULES=(ext4 gpu_unlock nvidia nvidia_modeset); FILES=(); source "$1"; [[ "${MODULES[*]}" == "ext4 gpu_unlock nvidia nvidia_modeset" ]]; [[ "${FILES[*]}" == /etc/modprobe.d/zz-homelab-gpu-unlock.conf ]]' _ "$app/boot/mkinitcpio.conf"
 GPU_UNLOCK_TEST_NO_MODULE=yes bash -c 'set -eu; kernel=test; source "$1"; if check; then exit 1; fi' _ "$app/boot/dracut/module-setup.sh"
 bash "$app/gpu_unlock" help > "$work/output"
 echo 'gpu-unlock ownership/bootstrap/backend/controller tests passed'

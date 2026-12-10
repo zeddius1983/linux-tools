@@ -29,7 +29,7 @@ jobs:
       - name: verify
         run: |
           shellcheck --severity=warning -e SC1091 \
-            tools.sh install.sh lib/*.sh scripts/*.sh completion/tools.bash \
+            homelab.sh install.sh lib/*.sh scripts/*.sh completion/homelab.bash \
             apps/gpu-unlock/gpu_unlock apps/gpu-unlock/gpu-unlock-{build,host} \
             apps/gpu-unlock/image-setup apps/gpu-unlock/boot/initramfs-* \
             apps/gpu-unlock/common.sh apps/gpu-unlock/host-bootstrap \
@@ -51,9 +51,9 @@ jobs:
       - name: smoke test the artifacts
         run: |
           set -euo pipefail
-          ./install.sh --tarball dist/linux-tools-linux-amd64.tar.gz \
+          ./install.sh --tarball dist/homelab-linux-amd64.tar.gz \
             --skip-checks --no-modify-rc
-          [ "$("$HOME/.local/bin/tools" version | head -1 | awk '{print $2}')" = "${GITHUB_REF_NAME#v}" ]
+          [ "$("$HOME/.local/bin/homelab" version | head -1 | awk '{print $2}')" = "${GITHUB_REF_NAME#v}" ]
 
       - name: publish
         env:
@@ -62,6 +62,6 @@ jobs:
           gh release create "$GITHUB_REF_NAME" \
             --title "$GITHUB_REF_NAME" \
             --generate-notes \
-            dist/linux-tools-linux-amd64.tar.gz \
-            dist/linux-tools-linux-arm64.tar.gz \
+            dist/homelab-linux-amd64.tar.gz \
+            dist/homelab-linux-arm64.tar.gz \
             dist/SHA256SUMS

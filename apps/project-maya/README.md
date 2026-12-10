@@ -13,9 +13,9 @@ Anthropic-compatible APIs.
 ## Install
 
 ```bash
-tools setup project-maya                              # AMD ROCm, latest release
-tools setup project-maya MAYA_GPU=cuda                 # NVIDIA CUDA via CDI
-tools setup project-maya MAYA_REF=v1.1.93              # pin an upstream release
+homelab setup project-maya                              # AMD ROCm, latest release
+homelab setup project-maya MAYA_GPU=cuda                 # NVIDIA CUDA via CDI
+homelab setup project-maya MAYA_REF=v1.1.93              # pin an upstream release
 ```
 
 The AMD variant includes ROCm 7.2.4 and needs host access to `/dev/kfd` and
@@ -45,4 +45,4 @@ Maya keeps its configs, compiled engines and logs under
 (default `XDG_DATA_HOME` is `~/.local/share`). The default model directory,
 `project-maya/Maya-data/models` under the same data root, is shared by both GPU
 variants. This data survives box rebuilds and removal. Re-run
-`tools setup project-maya` to update Maya.
+`homelab setup project-maya` to update Maya.

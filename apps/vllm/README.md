@@ -13,15 +13,15 @@ Built on the official upstream images, so the GPU stack and PyTorch come pre-ins
 ## Install
 
 ```bash
-tools setup vllm
+homelab setup vllm
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help vllm` lists the parameters
+nothing and runs straight through. `homelab help vllm` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup vllm VLLM_GPU=nvidia VLLM_TAG=nightly
+homelab setup vllm VLLM_GPU=nvidia VLLM_TAG=nightly
 ```
 
 Run interactively, setup asks two questions:
@@ -31,7 +31,7 @@ Run interactively, setup asks two questions:
 
 Non-interactive installs build the AMD variant on `:latest`.
 
-Re-running `tools setup vllm` rebuilds from scratch, which is how you move between versions or switch backends — it is a rebuild, not a repair, so it re-pulls the image. The HuggingFace model cache lives in `$HOME` and survives it.
+Re-running `homelab setup vllm` rebuilds from scratch, which is how you move between versions or switch backends — it is a rebuild, not a repair, so it re-pulls the image. The HuggingFace model cache lives in `$HOME` and survives it.
 
 Expect a long first install: these images are 15–25 GB.
 
@@ -52,7 +52,7 @@ There is no single image that serves both: vLLM's kernels and the PyTorch undern
 sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
 ```
 
-Regenerate it after every driver update — the spec pins driver library paths — or install [`nvidia-cdi-service`](../nvidia-cdi-service/README.md), which does that on every boot. Verify with `nvidia-ctk cdi list`; without the spec, `tools setup` fails at container-create time with podman's `no such device nvidia.com/gpu=all`.
+Regenerate it after every driver update — the spec pins driver library paths — or install [`nvidia-cdi-service`](../nvidia-cdi-service/README.md), which does that on every boot. Verify with `nvidia-ctk cdi list`; without the spec, `homelab setup` fails at container-create time with podman's `no such device nvidia.com/gpu=all`.
 
 Do **not** swap this for `distrobox create --nvidia`. On a rootless-podman host it bind-mounts the entire host driver on every start and can wedge in a remount loop — the post-mortem is in [`apps/lmstudio/README.md`](../lmstudio/README.md).
 
@@ -216,7 +216,7 @@ export HF_TOKEN="$(secret-tool lookup service huggingface key token)"
 ## Shell access
 
 ```bash
-tools enter vllm             # via tools
+homelab enter vllm             # via homelab
 distrobox enter vllm-box     # directly
 ```
 

@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -29,7 +29,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 # Antigravity CLI release selected by wizard/00-release.buildarg: a bare version
 # tag ("1.5.26") from google-antigravity/antigravity-cli, or "latest".
 # "latest" is resolved through the /releases/latest redirect to avoid GitHub API
-# rate limits. CACHE_BUST is fresh on every `tools build/setup`, so "latest" is
+# rate limits. CACHE_BUST is fresh on every `homelab build/setup`, so "latest" is
 # never satisfied by a stale layer.
 ARG CACHE_BUST=0
 ARG AGY_CLI_RELEASE=latest
@@ -56,10 +56,10 @@ RUN echo "==> Installing Antigravity CLI ${AGY_CLI_RELEASE} (cache-bust: ${CACHE
     && install -m 0755 /tmp/agy-cli/antigravity /usr/bin/agy \
     && rm -rf /tmp/agy-cli \
     && /usr/bin/agy --version \
-    && mkdir -p /usr/share/linux-tools \
+    && mkdir -p /usr/share/homelab \
     && ver="$(/usr/bin/agy --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)" \
-    && echo "${ver:-$tag}" > /usr/share/linux-tools/release \
-    && test -s /usr/share/linux-tools/release
+    && echo "${ver:-$tag}" > /usr/share/homelab/release \
+    && test -s /usr/share/homelab/release
 
 # Optional host integrations, wired up by wizard/01-statusline.packages.
 # Writes to ~/.gemini/antigravity-cli/ on the host via the shared home.

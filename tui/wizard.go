@@ -65,7 +65,7 @@ type Page struct {
 	// without a line, resolving within NotesTag.
 	Aliases map[string]string
 	Extra   []string // literal values appended after the fetched releases
-	// Param is the page's KEY for `tools setup <app> KEY=value`: an explicit
+	// Param is the page's KEY for `homelab setup <app> KEY=value`: an explicit
 	// param| line, else ArgName (see ParamName).
 	Param string
 }

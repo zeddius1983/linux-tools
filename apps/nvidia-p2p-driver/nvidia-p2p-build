@@ -4,7 +4,7 @@
 # RUNNING host kernel (inside this build container), then install them onto the
 # host so PCIe P2P works on consumer GPUs (RTX 3090/4090 etc.).
 #
-# Exported as `bin:nvidia-p2p-build`; run it in a terminal after `tools setup
+# Exported as `bin:nvidia-p2p-build`; run it in a terminal after `homelab setup
 # nvidia-p2p-driver`, and again after every kernel or nvidia-open upgrade.
 #
 set -euo pipefail
@@ -35,7 +35,7 @@ echo "==> Patched module targets driver ${fork_ver:-unknown}; host loaded driver
 if [[ -n "$fork_ver" && -n "$host_ver" && "$fork_ver" != "$host_ver" ]]; then
     echo "!! DRIVER MISMATCH: patched module ($fork_ver) != host driver ($host_ver)." >&2
     echo "!! A module built now would not load. Rebuild the box against the matching" >&2
-    echo "!! branch, e.g.:  tools build nvidia-p2p-driver  after setting P2P_BRANCH" >&2
+    echo "!! branch, e.g.:  homelab build nvidia-p2p-driver  after setting P2P_BRANCH" >&2
     echo "!! (edit Dockerfile.arch ARG P2P_BRANCH, or pass --build-arg)." >&2
     exit 1
 fi

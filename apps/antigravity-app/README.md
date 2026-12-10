@@ -14,8 +14,8 @@ version picker and dashboard update notifications.
 ## Install
 
 ```bash
-tools setup antigravity-app
-tools setup antigravity-app AGY_APP_RELEASE=2.39.0   # pin a specific release
+homelab setup antigravity-app
+homelab setup antigravity-app AGY_APP_RELEASE=2.39.0   # pin a specific release
 ```
 
 ## What you get
@@ -42,7 +42,7 @@ conversations survive rebuilds:
 - Supports `amd64` (`linux-x64`) and `arm64` (`linux-arm`) architectures.
 - The launcher passes `--no-sandbox` because rootless Podman containers cannot
   use Electron's SUID `chrome-sandbox`.
-- Electron apps escape the container cgroup over the session bus; `tools setup`
-  and `tools rm` stop lingering processes automatically via `stop_box_processes`.
-- Rebuild with `tools setup antigravity-app` (or select a new version in the
+- Electron apps escape the container cgroup over the session bus; `homelab setup`
+  and `homelab rm` stop lingering processes automatically via `stop_box_processes`.
+- Rebuild with `homelab setup antigravity-app` (or select a new version in the
   dashboard) to upgrade cleanly.

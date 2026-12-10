@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Strata writes the absolute Terminal version into generated run manifests.
-# linux-tools replaces the whole container on `tools setup`, so that versioned
+# homelab replaces the whole container on `homelab setup`, so that versioned
 # directory disappears while these files survive in Distrobox's shared $HOME.
 # Point packaging-owned paths at upstream's stable `current` symlink without
 # disturbing model data or user-added settings in the same JSON files.
@@ -19,7 +19,7 @@ migrate_file() {
     grep -Eq "$terminal_pattern" "$file" 2>/dev/null || return 0
 
     # Keep the temporary file beside its target so the final rename is atomic.
-    tmp="${file}.linux-tools.tmp.$$"
+    tmp="${file}.homelab.tmp.$$"
     if ! sed -E "s#${terminal_pattern}#${terminal_current}#g" "$file" > "$tmp"; then
         rm -f -- "$tmp"
         printf 'strata: could not migrate stale Terminal paths in %s\n' "$file" >&2

@@ -51,7 +51,7 @@ func appUpdateCachePath(app string) string {
 		}
 		base = filepath.Join(home, ".cache")
 	}
-	return filepath.Join(base, "linux-tools", "updates", app+".json")
+	return filepath.Join(base, "homelab", "updates", app+".json")
 }
 
 func readAppUpdateCache(app, release string) (appUpdate, bool) {

@@ -54,12 +54,12 @@ configurations so `off` cannot silently leave another opt-in active.
 ## Install and shell commands
 
 ```bash
-tools setup gpu-unlock
+homelab setup gpu-unlock
 gpu_unlock install           # build against running host kernel, install with sudo
 gpu_unlock status
 ```
 
-`tools setup` builds the image and exports `gpu_unlock` to `~/.local/bin`. Image
+`homelab setup` builds the image and exports `gpu_unlock` to `~/.local/bin`. Image
 builds need no GPU: they clone upstream commit `6081407b312aa3139a2bed62bdda354f4ffddc1d`
 (1.1.0), verify the pinned NVIDIA inputs and generate firmware. Python 3.12.12 and
 PyTorch 2.8.0 with CUDA 12.8 are bundled for reproducible before/after runs. The
@@ -68,7 +68,7 @@ first image build downloads several GB for the CUDA PyTorch environment.
 The Arch image includes Mesa before NVIDIA CDI is attached. This prevents a
 first-start package conflict over `libGLX_indirect.so.0`. Setup shows Distrobox
 initialization errors and stops if the box cannot start or the command cannot
-be exported. After repairing a startup problem, `tools export gpu-unlock`
+be exported. After repairing a startup problem, `homelab export gpu-unlock`
 retries export without reinstalling the host module.
 
 `gpu_unlock install` compiles inside the container against read-only host headers,
@@ -133,7 +133,7 @@ the module/firmware/options and loads it in init-top before udev. The dracut mod
 loads it in pre-udev. Kernels without a compiled module are skipped; run
 `gpu_unlock install KERNEL` before booting a new kernel to retain the unlock.
 If your dracut configuration restricts the module list explicitly, include
-`linux-tools-gpu-unlock` in that list for kernels with a compiled module.
+`homelab-gpu-unlock` in that list for kernels with a compiled module.
 
 ## What it changes
 
@@ -253,10 +253,10 @@ gpu_unlock uninstall          # remove host artifacts and rebuild boot images
 # For an older install with no recorded backend and several tools installed:
 # gpu_unlock uninstall --initramfs dracut
 # Reboot to clear the current GPU state.
-tools rm gpu-unlock           # remove the box and exported command
+homelab rm gpu-unlock           # remove the box and exported command
 ```
 
-Run `uninstall` before removing the box. `tools rm` follows the standard container
+Run `uninstall` before removing the box. `homelab rm` follows the standard container
 lifecycle and does not uninstall host modules. No NVIDIA driver packages are
 removed. Legacy kernel options or separate DKMS packages do not block removal;
 they are reported for you to manage separately, and firmware used by a separate
@@ -271,15 +271,15 @@ are kept.
 | `/opt/gpu-unlock-venv` in the image | Bundled CUDA PyTorch environment |
 | `${XDG_DATA_HOME:-~/.local/share}/gpu-unlock/builds/` | Temporary build workspaces; removed unless `--keep-build` is set |
 | `${XDG_DATA_HOME:-~/.local/share}/gpu-unlock/transfers/` | Temporary data archives; removed after each privileged operation |
-| `/var/tmp/linux-tools-gpu-unlock.*` | Private root-owned verified snapshots, removed after each privileged operation |
-| `/lib/modules/KERNEL/updates/linux-tools-gpu-unlock/gpu_unlock.ko` | Host module, built separately for each kernel |
+| `/var/tmp/homelab-gpu-unlock.*` | Private root-owned verified snapshots, removed after each privileged operation |
+| `/lib/modules/KERNEL/updates/homelab-gpu-unlock/gpu_unlock.ko` | Host module, built separately for each kernel |
 | `/usr/lib/firmware/gpu-unlock/`, `/usr/share/licenses/gpu-unlock*` | Generated firmware and license notices |
-| `/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf` | Managed next-boot targets; empty means off |
-| `/var/lib/linux-tools/gpu-unlock/kernels/` | Installed-kernel markers |
-| `/var/lib/linux-tools/gpu-unlock/initramfs-tool` | Explicitly selected or detected backend, reused for regeneration/removal |
-| `/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf` | mkinitcpio integration when applicable |
-| `/etc/initramfs-tools/hooks/linux-tools-gpu-unlock`, `/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock` | initramfs-tools integration when applicable |
-| `/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/` | dracut integration when applicable |
+| `/etc/modprobe.d/zz-homelab-gpu-unlock.conf` | Managed next-boot targets; empty means off |
+| `/var/lib/homelab/gpu-unlock/kernels/` | Installed-kernel markers |
+| `/var/lib/homelab/gpu-unlock/initramfs-tool` | Explicitly selected or detected backend, reused for regeneration/removal |
+| `/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf` | mkinitcpio integration when applicable |
+| `/etc/initramfs-tools/hooks/homelab-gpu-unlock`, `/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock` | initramfs-tools integration when applicable |
+| `/usr/lib/dracut/modules.d/01homelab-gpu-unlock/` | dracut integration when applicable |
 | Paths supplied to `benchmark --save` | Before/after JSON reports in shared home |
 
 The full enable/disable cycle has been verified across reboots on CachyOS with

@@ -9,7 +9,7 @@ CODEX_DIR="$HOME/.codex"
 CONFIG="$CODEX_DIR/config.toml"
 # Records the item list we wrote, and doubles as the wizard's detect path
 # (wizard detection is file-existence only — it cannot inspect a TOML key).
-MARKER="$CODEX_DIR/.linux-tools-statusline"
+MARKER="$CODEX_DIR/.homelab-statusline"
 
 # tmux status line: bundled sources and where they land in the shared home.
 TMUX_SL_SRC="/usr/share/codex-cli/codex-statusline.sh"
@@ -17,7 +17,7 @@ TMUX_CONF_SRC="/usr/share/codex-cli/codex-tmux.conf"
 TMUX_SL_DEST="$CODEX_DIR/codex-statusline.sh"
 TMUX_CONF_DEST="$CODEX_DIR/codex-tmux.conf"
 # codex-tmux is exported here rather than from apps/codex-cli/exports: `exports`
-# is static and `tools export` cannot see wizard selections, so listing it there
+# is static and `homelab export` cannot see wizard selections, so listing it there
 # would put a command on the host PATH that fails until this tool is ticked.
 TMUX_BIN="/usr/bin/codex-tmux"
 TMUX_BIN_DEST="$HOME/.local/bin/codex-tmux"
@@ -162,7 +162,7 @@ if has_tool tmux-statusline; then
     echo "   installed $TMUX_SL_DEST"
     echo "   installed $TMUX_CONF_DEST"
     # distrobox-export writes the host wrapper into the shared home, so this
-    # works from inside the box exactly as `tools export` would.
+    # works from inside the box exactly as `homelab export` would.
     if distrobox-export --bin "$TMUX_BIN" --export-path "$HOME/.local/bin" >/dev/null 2>&1; then
         echo "   exported $TMUX_BIN_DEST"
     else

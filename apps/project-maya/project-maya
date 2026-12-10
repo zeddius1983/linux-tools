@@ -21,7 +21,7 @@ workspace="$(cd "$workspace" && pwd -P)"
             --upload-pack="git -c safe.directory=$source_repo upload-pack" "$source_repo" HEAD
         git -C "$workspace" checkout --quiet --detach --no-overwrite-ignore "$revision"
     fi
-) 9>"$workspace/.linux-tools.lock"
+) 9>"$workspace/.homelab.lock"
 
 export MAYA_UPDATE_CHECK=0
 exec "$workspace/maya.sh" --backend "$PROJECT_MAYA_BACKEND" "$@"

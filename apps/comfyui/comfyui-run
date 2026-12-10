@@ -12,7 +12,7 @@ export PATH="/opt/venv/bin:${PATH}"
 gpu="$(cat /etc/comfyui-gpu 2>/dev/null || echo amd)"
 
 # Everything the user creates lives in the shared host $HOME so it survives an
-# image rebuild -- `tools setup comfyui` destroys the image, and ComfyUI's
+# image rebuild -- `homelab setup comfyui` destroys the image, and ComfyUI's
 # defaults for all of these are *inside* /opt/ComfyUI. user/ in particular holds
 # saved workflows and settings, not just scratch state.
 mkdir -p "${HOME}/.comfyui/models"/{checkpoints,vae,loras,controlnet,upscale_models,clip,unet,diffusion_models}

@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -36,7 +36,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 # 1.x builds are not published. So pick the installer by major version, and
 # send "latest", the non-interactive default, to /v2/install, which resolves
 # it to the newest 2.x.
-# CACHE_BUST is fresh on every `tools build/setup`, so the network install is
+# CACHE_BUST is fresh on every `homelab build/setup`, so the network install is
 # never satisfied by a stale layer.
 #
 # Both installers always write to $HOME/.opencode/bin and have no install-dir
@@ -68,6 +68,6 @@ RUN chmod +x /usr/bin/opencode
 # The release actually installed, as the picker writes it ("v2.2.5"), for the
 # dashboard's update check; read back by record_install (lib/commands.sh). 2.x
 # prints "opencode v2.2.5" and 1.x a bare "1.18.35", hence the re-prefixing.
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && v="$(/usr/libexec/opencode/opencode --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" \
-    && test -n "$v" && echo "v$v" > /usr/share/linux-tools/release
+    && test -n "$v" && echo "v$v" > /usr/share/homelab/release

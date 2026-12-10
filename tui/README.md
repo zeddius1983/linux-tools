@@ -1,6 +1,6 @@
-# tools-tui — dashboard front-end (prototype)
+# homelab-tui — dashboard front-end (prototype)
 
-A `gh-dash`-style dashboard for linux-tools: category tabs, an app table, and a
+A `gh-dash`-style dashboard for homelab: category tabs, an app table, and a
 right-hand info panel showing the selected app's README as rendered markdown.
 Built on the same stack gh-dash uses — Bubble Tea v2, Lip Gloss v2, Glamour v2.
 
@@ -10,41 +10,41 @@ is what the footer and every action refer to.
 
 See [`docs/tui-migration.md`](../docs/tui-migration.md) for the design.
 
-**This is what `tools` opens.** `tools` (no arguments) launches the dashboard,
+**This is what `homelab` opens.** `homelab` (no arguments) launches the dashboard,
 building it first if the binary is missing. There is no menu fallback any more;
-if the build fails, every action is still available as `tools <command> <app>`.
+if the build fails, every action is still available as `homelab <command> <app>`.
 
 | Variable | Effect |
 |---|---|
-| `LT_TUI_ASCII=1` | plain Unicode markers instead of Nerd Font glyphs |
-| `LT_TUI_NO_MOUSE=1` | no mouse reporting, so the terminal keeps text selection |
+| `HL_TUI_ASCII=1` | plain Unicode markers instead of Nerd Font glyphs |
+| `HL_TUI_NO_MOUSE=1` | no mouse reporting, so the terminal keeps text selection |
 
 ## Build
 
-`tools install` builds the binary, and `tools build-tui` rebuilds it on demand.
+`homelab install` builds the binary, and `homelab build-tui` rebuilds it on demand.
 Neither needs a Go toolchain on the host — the build walks a ladder so that Go
-never becomes a dependency of using linux-tools:
+never becomes a dependency of using homelab:
 
 | Rung | Condition | Cost |
 |---|---|---|
 | reuse | binary newer than every `*.go`, `go.mod`, `go.sum` | 0 |
 | host Go | `go` on PATH (e.g. exported from `dev-toolbox`) | ~0.5s |
 | container | a container runtime | 13s first ever, ~1s after |
-| skip | neither | no dashboard; `tools <command> <app>` still works |
+| skip | neither | no dashboard; `homelab <command> <app>` still works |
 
 The container rung runs `golang:1.25-alpine` (228 MB, pulled once) with
-`/go` on a named volume — `linux-tools-go-cache` — so the 58 MB of module
+`/go` on a named volume — `homelab-go-cache` — so the 58 MB of module
 downloads and the build cache survive between runs. Failures are never fatal:
 install and update carry on, and the command-line interface does not need the
 dashboard.
 
-To force a rebuild, delete the binary: `rm tui/tools-tui && tools build-tui`.
+To force a rebuild, delete the binary: `rm tui/homelab-tui && homelab build-tui`.
 
 Building by hand is still just:
 
 ```bash
 cd tui
-CGO_ENABLED=0 go build -o tools-tui .
+CGO_ENABLED=0 go build -o homelab-tui .
 go test ./...
 ```
 
@@ -54,22 +54,22 @@ lets an alpine/musl container build run on a glibc host.
 ## Run
 
 ```bash
-tools                     # the normal way in
+homelab                   # the normal way in
 
 # or directly, which is what the gate does
-./tui/tools-tui --apps-dir apps
+./tui/homelab-tui --apps-dir apps
 
 # print one frame and exit; no tty needed, useful for layout checks
-./tui/tools-tui --apps-dir apps --render --render-width 104
+./tui/homelab-tui --apps-dir apps --render --render-width 104
 
 # render with a specific app selected
-./tui/tools-tui --apps-dir apps --render --render-app dev-toolbox
+./tui/homelab-tui --apps-dir apps --render --render-app dev-toolbox
 
 # render the wizard for an app instead of the dashboard
-./tui/tools-tui --apps-dir apps --render --render-app lmstudio --render-wizard setup
+./tui/homelab-tui --apps-dir apps --render --render-app lmstudio --render-wizard setup
 
 # press keys before drawing, to reach a screen that is not the first one
-./tui/tools-tui --apps-dir apps --render --render-app dev-toolbox \
+./tui/homelab-tui --apps-dir apps --render --render-app dev-toolbox \
     --render-wizard setup --render-keys "space,j,space,enter"
 ```
 
@@ -132,13 +132,13 @@ and setup shows that screen even for an app with no pages at all — it removes
 the existing image and box before rebuilding, which is worth one keypress
 rather than none. `b` and `c` are additive, so without pages they run straight
 away. Answers are written to a state file and handed to bash as
-`LT_SKIP_WIZARD=1 LT_WIZARD_STATE=<path>`, which `wizard_load_state`
+`HL_SKIP_WIZARD=1 HL_WIZARD_STATE=<path>`, which `wizard_load_state`
 (`lib/wizard.sh`) re-hydrates into `_WIZARD_SELECTIONS` so every existing
 consumer — the apply handlers, `wizard_build_args`, `wizard_create_variant` —
 works unchanged. Without those variables bash asks nothing: a plain
-`tools setup <app>` takes every page's default, and `tools setup <app> KEY=value`
+`homelab setup <app>` takes every page's default, and `homelab setup <app> KEY=value`
 answers pages on the command line. The review screen shows that command for the
-answers given (`runs: tools setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0`),
+answers given (`runs: homelab setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0`),
 so a dashboard run can be repeated from a shell. Each page's `KEY` is its
 `param|` line, or its `arg|` name when it has none (`Page.ParamName`).
 
@@ -204,7 +204,7 @@ Optional lines that go with it:
 
 | Line | Effect |
 |---|---|
-| `tag-match\|regex` | offer only the releases whose tag matches, for a repo that publishes more than one product: `apps/orca` has `tag-match\|^v[0-9]+\.[0-9]+\.[0-9]+$` to hide the `mobile-android-v*` pre-releases between its desktop tags. It reads 100 releases (one request) and the page's count is then a count of matches. Keep the regex to what both RE2 (dashboard) and `grep -E` (`tools help`) accept |
+| `tag-match\|regex` | offer only the releases whose tag matches, for a repo that publishes more than one product: `apps/orca` has `tag-match\|^v[0-9]+\.[0-9]+\.[0-9]+$` to hide the `mobile-android-v*` pre-releases between its desktop tags. It reads 100 releases (one request) and the page's count is then a count of matches. Keep the regex to what both RE2 (dashboard) and `grep -E` (`homelab help`) accept |
 | `extra\|master` | a literal choice listed after the releases — a branch is not a release, and gets no notes (`apps/comfyui`) |
 | `alias\|item\|tag-template` | an item that names no tag of its own but the newest tag of that shape, so it gets that release's notes: `apps/llama-cpp` has `alias\|latest\|v%s` on its Release view and `alias\|nightly\|b%s` on its Build view. Without a line, `latest` is an alias within the `notes-repo` template |
 | `notes-repo\|owner/repo[\|tag-template[\|count]]` | notes for a page that keeps its own `items-cmd`: each value is matched to a release tag, with `%s` in the template standing for the value (`rust-v%s` for `apps/codex-cli`, whose values are bare versions of a `rust-v` tag) |
@@ -224,7 +224,7 @@ API calls are limited to 60 per hour per address. Nothing prompts for one, and
 it needs no permissions: `export GH_TOKEN=$(gh auth token)` is enough. The
 bash side does the same through `github_curl` (`lib/helpers.sh`).
 
-`tools help <app>` lists the same values from the bash side (`items-cmd`, or
+`homelab help <app>` lists the same values from the bash side (`items-cmd`, or
 `releases|` through `github_curl`, filtered by any `tag-match|`, plus any `extra|`); it has nowhere to put
 notes, so it ignores `notes-repo` and `alias`.
 
@@ -238,11 +238,11 @@ installed. `wizard_load_state` therefore tests each `PAGE_` variable for being
 *defined* rather than non-empty.
 
 A review screen with no pages behind it hands bash nothing — no state file — so
-that run is an ordinary `tools setup <app>`.
+that run is an ordinary `homelab setup <app>`.
 
 ### The state file
 
-Written under `$XDG_CACHE_HOME`/`~/.cache/linux-tools/wizard/`, in a `0700`
+Written under `$XDG_CACHE_HOME`/`~/.cache/homelab/wizard/`, in a `0700`
 directory, with a random name created `O_EXCL` and mode `0600`, and deleted once
 the run finishes. Two reasons it lives there rather than in `/tmp` or
 `$XDG_RUNTIME_DIR`:
@@ -254,7 +254,7 @@ the run finishes. Two reasons it lives there rather than in `/tmp` or
   which would mean a setup that rebuilds the app while discarding every answer.
 
 That last failure is also guarded on the bash side: `wizard_require_state`
-aborts when `LT_SKIP_WIZARD` is set and no state can be loaded, rather than
+aborts when `HL_SKIP_WIZARD` is set and no state can be loaded, rather than
 falling through to a default build.
 
 A wizard shows one tab per page plus a trailing **Review**, in the same style as
@@ -320,7 +320,7 @@ requires one.
 
 ## Running from inside a container
 
-The binary targets the host, where `podman`, `distrobox` and `tools` are on
+The binary targets the host, where `podman`, `distrobox` and `homelab` are on
 PATH. Run from inside a Distrobox container none of them exist, and
 `exec.Command` just fails — which showed every app as "not built" with no error.
 
@@ -344,9 +344,9 @@ background whether the picker now offers something newer than what is
 installed. Nothing waits on it: the table draws immediately and the markers
 arrive as each app's check finishes.
 
-- **Installed** comes from the install record (`~/.local/state/linux-tools/installed/<app>`),
+- **Installed** comes from the install record (`~/.local/state/homelab/installed/<app>`),
   written by `record_install` in `lib/commands.sh` after every build from the
-  version the Dockerfile wrote to `/usr/share/linux-tools/release` (the
+  version the Dockerfile wrote to `/usr/share/homelab/release` (the
   convention is in `AGENTS.md`, "Release pickers record what they installed").
   A record whose `IMAGE_ID` is not the current image's is ignored, and an image
   built before records existed has none — those apps show nothing.
@@ -363,7 +363,7 @@ arrive as each app's check finishes.
   `extra|` values never count; an install *of* one (`master`, `nightly`) shows
   as tracking a branch.
 
-Answers are cached per app in `~/.cache/linux-tools/updates/<app>.json` for six
+Answers are cached per app in `~/.cache/homelab/updates/<app>.json` for six
 hours, keyed by the installed release so a rebuild recomputes at once; failures
 are not cached. `R` rechecks everything, ignoring the cache.
 
@@ -452,10 +452,10 @@ appended alphabetically.
 | IMAGE / BOX table columns with glyphs | done |
 | filter, help overlay, footer | done |
 | actions via `ExecProcess` + state refresh | done |
-| native wizard pages (checklist, single choice, review) | done — the review screen shows the equivalent `tools … KEY=value` command |
+| native wizard pages (checklist, single choice, review) | done — the review screen shows the equivalent `homelab … KEY=value` command |
 | state-file bridge to bash | done, and now used by the wizard |
 | `cmd_install` building the binary | done — ladder, never fatal |
-| wiring `tools` to launch it | done |
+| wiring `homelab` to launch it | done |
 | retiring `lib/tui.sh` | done — no menu fallback, no `LT_NO_GO_TUI` |
 | greying out `unmaintained` apps | done — dimmed, sorted last, flagged in the footer |
 

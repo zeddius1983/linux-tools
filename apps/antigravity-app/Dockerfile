@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -58,7 +58,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 
 # Antigravity App release selected by wizard/00-release.buildarg: a bare version
 # ("2.39.0") from the auto-updater feed, or "latest". Each entry maps a version
-# to its GCS execution_id. CACHE_BUST is fresh on every `tools build/setup`, so
+# to its GCS execution_id. CACHE_BUST is fresh on every `homelab build/setup`, so
 # "latest" is never satisfied by a stale layer.
 ARG CACHE_BUST=0
 ARG AGY_APP_RELEASE=latest
@@ -89,9 +89,9 @@ RUN echo "==> Installing Antigravity App ${AGY_APP_RELEASE} (cache-bust: ${CACHE
     && tar -xzf /tmp/Antigravity.tar.gz --strip-components=1 -C /opt/antigravity-app \
     && rm -f /tmp/Antigravity.tar.gz /tmp/agy-releases.json \
     && test -x /opt/antigravity-app/antigravity \
-    && mkdir -p /usr/share/linux-tools \
-    && echo "$version" > /usr/share/linux-tools/release \
-    && test -s /usr/share/linux-tools/release
+    && mkdir -p /usr/share/homelab \
+    && echo "$version" > /usr/share/homelab/release \
+    && test -s /usr/share/homelab/release
 
 # Wrapper in /usr/bin (where `command -pv` searches for gui:/bin: exports).
 COPY antigravity-app /usr/bin/antigravity-app

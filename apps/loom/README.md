@@ -22,12 +22,12 @@ targets. Older GPUs (GCN, RDNA 1/2) can only use Vulkan.
 ## Install
 
 ```bash
-tools setup loom                         # AMD GPU, latest release
-tools setup loom LOOM_DEVICES=npu         # also pass the XDNA 2 NPU through
-tools setup loom LOOM_REF=v0.2.0          # pin a release
+homelab setup loom                         # AMD GPU, latest release
+homelab setup loom LOOM_DEVICES=npu         # also pass the XDNA 2 NPU through
+homelab setup loom LOOM_REF=v0.2.0          # pin a release
 ```
 
-`tools help loom` lists the parameters. The interactive setup asks the same two
+`homelab help loom` lists the parameters. The interactive setup asks the same two
 questions:
 
 - **Devices**: `gpu` (default) passes `/dev/kfd` and `/dev/dri` through for the
@@ -127,7 +127,7 @@ empty until the model has loaded. `/v1/status` shows it as `preparing` until the
 | `~/.cache/loom/` | Loom's own cache |
 
 All of these are in your home directory, so they survive box rebuilds. Re-run
-`tools setup loom` to update the SDK.
+`homelab setup loom` to update the SDK.
 
 ## Not included
 

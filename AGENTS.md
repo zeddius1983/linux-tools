@@ -35,12 +35,12 @@ This file provides guidance to coding agents (Claude Code, Codex, OpenCode, and 
 
 ## What this project does
 
-Packages Linux GUI and CLI applications into [Distrobox](https://distrobox.it/) containers and exports them to the host so they behave like natively installed apps. Each app lives under `apps/<name>/` and is managed via `tools.sh`.
+Packages Linux GUI and CLI applications into [Distrobox](https://distrobox.it/) containers and exports them to the host so they behave like natively installed apps. Each app lives under `apps/<name>/` and is managed via `homelab.sh`.
 
 ## Runtime environment
 
 An agent may be running **on the host** or **inside a box** — e.g.
-`claude-code-box` (built from `linux-tools/claude-code:latest`), `codex-cli-box`,
+`claude-code-box` (built from `homelab/claude-code:latest`), `codex-cli-box`,
 or `orca-box` when it was started from an Orca terminal — depending on how it was
 launched. The two need different command prefixes, so check first — don't
 assume:
@@ -56,25 +56,25 @@ the real distro on the host (`Linux Mint 22.3`). **`hostname` is not a signal** 
 Distrobox gives the container the host's hostname, so it reads the same (`halo`)
 from both sides.
 
-**On the host** (no `/run/.containerenv`): run everything directly. `tools`,
+**On the host** (no `/run/.containerenv`): run everything directly. `homelab`,
 `podman` and `distrobox` are all on `PATH`, and `distrobox-host-exec` refuses to
 run at all — it prints `You must run distrobox-host-exec inside a container!` and
 exits 126, so prefixing with it there breaks the command rather than being a
 harmless no-op.
 
 ```bash
-tools setup <app>
+homelab setup <app>
 podman images
 distrobox list
 ```
 
 **Inside a box** (`/run/.containerenv` exists): commands that touch the
-host — `tools`, `podman`, `distrobox`, or anything that needs the host filesystem
+host — `homelab`, `podman`, `distrobox`, or anything that needs the host filesystem
 or process tree — must be prefixed:
 
 ```bash
-distrobox-host-exec tools setup <app>
-distrobox-host-exec tools list
+distrobox-host-exec homelab setup <app>
+distrobox-host-exec homelab list
 distrobox-host-exec podman images
 distrobox-host-exec distrobox list
 ```
@@ -85,12 +85,12 @@ case — `$HOME` is shared, so the working tree is the same files either way.
 ## Common commands
 
 ```bash
-./tools.sh install        # symlink as 'tools' in ~/.local/bin + set up completion
-tools build-tui           # build the Go dashboard (host Go, else a container)
-tools setup <app>         # full install: remove existing box+image, build, create, export
-tools export <app>        # re-export after editing an exports file
-tools list                # show all apps with image/box status
-tools rm <app>            # remove distrobox only (image kept)
+./homelab.sh install        # symlink as 'homelab' in ~/.local/bin + set up completion
+homelab build-tui           # build the Go dashboard (host Go, else a container)
+homelab setup <app>         # full install: remove existing box+image, build, create, export
+homelab export <app>        # re-export after editing an exports file
+homelab list                # show all apps with image/box status
+homelab rm <app>            # remove distrobox only (image kept)
 distrobox enter <app>-box # open a shell inside a running box
 ```
 
@@ -98,7 +98,7 @@ distrobox enter <app>-box # open a shell inside a running box
 
 `make setup-<app>` / `make build-<app>` etc. are thin wrappers around the above.
 
-Bash completion is in `completion/tools.bash` — source it from `~/.bashrc`.
+Bash completion is in `completion/homelab.bash` — source it from `~/.bashrc`.
 
 ## Architecture
 
@@ -134,15 +134,15 @@ Create `apps/<name>/` with the files below — `Dockerfile`, `exports`, `descrip
 |---|---|
 | `Dockerfile` | Container image definition. Can instead be a `Dockerfile.ubuntu` + `Dockerfile.arch` pair — see [Multi-base-image pattern](#multi-base-image-pattern). |
 | `exports` | What to expose to the host (see export types below) |
-| `description` | One-line label shown in the dashboard and `tools list` (keep it under 30 chars — the `tools list` description column; `scripts/lint-apps.sh` enforces it) |
+| `description` | One-line label shown in the dashboard and `homelab list` (keep it under 30 chars — the `homelab list` description column; `scripts/lint-apps.sh` enforces it) |
 | `category` | One line naming the dashboard tab the app appears under (e.g. `AI / LLM`, `Development`, `System`, `Browsers`, `Communication`, `Shell`). Missing or empty ⇒ the app lands in an `Other` tab. Preferred tab order lives in `Categories()` in `tui/apps.go`; unknown names are appended alphabetically. |
-| `README.md` | **Required.** App-specific usage docs (see below). Rendered in the dashboard's info panel beside the app table; `tools setup` prints only its path when it finishes. |
+| `README.md` | **Required.** App-specific usage docs (see below). Rendered in the dashboard's info panel beside the app table; `homelab setup` prints only its path when it finishes. |
 | `create_flags` | Optional. Extra flags passed to the container engine via `distrobox create --additional-flags`. Use for privileged mode, device passthrough, or volume mounts needed at container creation time (e.g. `--privileged -v /usr/src:/usr/src:ro`). |
-| `post-install` | Optional. Short text snippet `cat`-ed by `tools setup` when it finishes — use it for terse "next step" hints (e.g. `corefreq-setup`). This is now the *only* thing printed after an install, so keep it to a few lines; long-form docs belong in `README.md`. |
-| `host-only` | Optional. Marker file (contents ignored). Tells `tools setup` the app installs straight to the host instead of running in a container (see `apps/shell-toolbox`). |
-| `unmaintained` | Optional. Marker file for an app that still works but is not being kept current. The dashboard greys it out and sorts it last in its tab, and `tools list` flags it. Its optional one-line contents are the reason, shown in the dashboard footer. |
+| `post-install` | Optional. Short text snippet `cat`-ed by `homelab setup` when it finishes — use it for terse "next step" hints (e.g. `corefreq-setup`). This is now the *only* thing printed after an install, so keep it to a few lines; long-form docs belong in `README.md`. |
+| `host-only` | Optional. Marker file (contents ignored). Tells `homelab setup` the app installs straight to the host instead of running in a container (see `apps/shell-toolbox`). |
+| `unmaintained` | Optional. Marker file for an app that still works but is not being kept current. The dashboard greys it out and sorts it last in its tab, and `homelab list` flags it. Its optional one-line contents are the reason, shown in the dashboard footer. |
 | `renamed-from` | Optional. Previous app name. During setup, removes that app's obsolete Distrobox and image before building the renamed app; shared-home data is preserved. |
-| `host-paths` | Optional. Files or directories the app puts on the host outside its box, one `~/...` path per line (`#` comments allowed). `tools rm` deletes them; `tools setup` does not. Only for copies the app can recreate, never user data. No globs or `..`, and each path's last part must contain the app's name. |
+| `host-paths` | Optional. Files or directories the app puts on the host outside its box, one `~/...` path per line (`#` comments allowed). `homelab rm` deletes them; `homelab setup` does not. Only for copies the app can recreate, never user data. No globs or `..`, and each path's last part must contain the app's name. |
 
 Optionally add `icon.png` or `icon.svg` — if present, it overrides whatever icon the container has. All export types share the same bundled icon.
 
@@ -213,7 +213,7 @@ Example: `apps/corefreq/` — container provides `build-essential` + CoreFreq so
 
 ### Multi-base-image pattern
 
-Some build-environment apps need a container toolchain close to whatever built the *host* kernel (or other host binaries the container has to interoperate with) — no single base image tracks both Debian/Ubuntu-family and Arch-family hosts closely enough. Ship `Dockerfile.ubuntu` and `Dockerfile.arch` instead of a single `Dockerfile`; `tools setup`/`tools build` (`cmd_build` in `lib/commands.sh`) detects the pair and automatically builds with `-f Dockerfile.$(host_distro_family)`, where `host_distro_family` (`lib/helpers.sh`) greps the host's `/etc/os-release` `ID`/`ID_LIKE` for `arch`, defaulting to `ubuntu` otherwise. Apps with a single `Dockerfile` are completely unaffected — this only activates when both variant files are present.
+Some build-environment apps need a container toolchain close to whatever built the *host* kernel (or other host binaries the container has to interoperate with) — no single base image tracks both Debian/Ubuntu-family and Arch-family hosts closely enough. Ship `Dockerfile.ubuntu` and `Dockerfile.arch` instead of a single `Dockerfile`; `homelab setup`/`homelab build` (`cmd_build` in `lib/commands.sh`) detects the pair and automatically builds with `-f Dockerfile.$(host_distro_family)`, where `host_distro_family` (`lib/helpers.sh`) greps the host's `/etc/os-release` `ID`/`ID_LIKE` for `arch`, defaulting to `ubuntu` otherwise. Apps with a single `Dockerfile` are completely unaffected — this only activates when both variant files are present.
 
 Example: `apps/corefreq/` needs this because CachyOS (Arch-family) kernels are built with Clang and carry Clang-only codegen flags, while Ubuntu-family kernels are GCC-built — no amount of extra packages in a single `ubuntu:24.04` image closes that gap cleanly (see `apps/corefreq/.memory.md` for the three escalating workarounds that were tried before splitting the Dockerfile).
 
@@ -266,7 +266,7 @@ libxkbcommon libxkbcommon-x11
 
 ### Distrobox first-start packages (`lib/distrobox-deps`)
 
-On a box's first start, `distrobox-init` installs its own ~50-package list with the image's package manager (100+ MiB with dependencies, incl. Mesa/LLVM), printing only `Installing basic packages...` until it finishes. `tools setup` recreates the box every time, so without help every rebuild repeats that download — minutes on a slow mirror, and it looks like a frozen `distrobox enter`.
+On a box's first start, `distrobox-init` installs its own ~50-package list with the image's package manager (100+ MiB with dependencies, incl. Mesa/LLVM), printing only `Installing basic packages...` until it finishes. `homelab setup` recreates the box every time, so without help every rebuild repeats that download — minutes on a slow mirror, and it looks like a frozen `distrobox enter`.
 
 Every Dockerfile (`apt-get`, `dnf` or `pacman`) therefore preinstalls the list at build time, early in its final stage and above any `ARG` that changes per build (so the layer stays cached):
 
@@ -275,7 +275,7 @@ COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps   # or dnf.sh / pacman.sh
 ```
 
-`distrobox-deps` is a named build context that `cmd_build` passes (`--build-context distrobox-deps=lib/distrobox-deps`), so these Dockerfiles only build through `tools`, not a bare `podman build`. The lists are `lib/distrobox-deps/{apt,dnf,pacman}.txt`, copied from `setup_apt`/`setup_dnf`/`setup_pacman` in `distrobox-init` — resync them when distrobox is upgraded. `scripts/lint-apps.sh` fails any `Dockerfile`/`Dockerfile.ubuntu`/`Dockerfile.arch` whose package manager's script is missing.
+`distrobox-deps` is a named build context that `cmd_build` passes (`--build-context distrobox-deps=lib/distrobox-deps`), so these Dockerfiles only build through `homelab`, not a bare `podman build`. The lists are `lib/distrobox-deps/{apt,dnf,pacman}.txt`, copied from `setup_apt`/`setup_dnf`/`setup_pacman` in `distrobox-init` — resync them when distrobox is upgraded. `scripts/lint-apps.sh` fails any `Dockerfile`/`Dockerfile.ubuntu`/`Dockerfile.arch` whose package manager's script is missing.
 
 distrobox still runs its setup on first start (it only checks for `/.containersetupdone`), but the dependency install becomes a no-op. First start on a fast mirror: Ubuntu 60s → 10s, Fedora 27s → 15s, Arch 24s → 10s. What remains: the metadata refresh (Ubuntu's 33.6 MB lists, dnf's metadata), and on Arch a `pacman -Syu` (small for a fresh image) plus a glibc + glibc-locales reinstall (~22 MiB) that distrobox-init always does, because its locale test is missing a `/` (`/usr/share/i18n/locales${HOST_LOCALE}`). Don't pre-create `/.containersetupdone` to skip that: the same block installs the host's login shell and generates the host locale.
 
@@ -283,7 +283,7 @@ distrobox still runs its setup on first start (it only checks for `/.containerse
 
 | Artifact | Pattern |
 |---|---|
-| Container image | `linux-tools/<app>:latest` |
+| Container image | `homelab/<app>:latest` |
 | Distrobox name | `<app>-box` |
 | Desktop file (host) | `~/.local/share/applications/<app>-box-<name>.desktop` |
 
@@ -296,23 +296,23 @@ Distrobox mounts the host's `$HOME` inside the container. This means:
 
 ### Icon resolution order
 
-`tools.sh` resolves icons in this order for all export types:
-1. `apps/<name>/icon.png` or `apps/<name>/icon.svg` (bundled — preferred). It is **copied** to `~/.local/share/icons/hicolor/{256x256,scalable}/apps/<box>-<name>.<ext>` and `Icon=` points at the copy, never into the tree: in a release install the tree is `versions/<ver>/`, which `tools update` prunes. `migrate_icon_paths` (run by every `tools install`/update) repoints entries exported before this.
+`homelab.sh` resolves icons in this order for all export types:
+1. `apps/<name>/icon.png` or `apps/<name>/icon.svg` (bundled — preferred). It is **copied** to `~/.local/share/icons/hicolor/{256x256,scalable}/apps/<box>-<name>.<ext>` and `Icon=` points at the copy, never into the tree: in a release install the tree is `versions/<ver>/`, which `homelab update` prunes. `migrate_icon_paths` (run by every `homelab install`/update) repoints entries exported before this.
 2. Standard icon paths searched inside the container (`hicolor/256x256`, `512x512`, `128x128`, `pixmaps`)
 3. Falls back to `utilities-terminal`
 
 ### Interactive TUI
 
-`./tools.sh` with no arguments opens the **Go dashboard** in `tui/` (Bubble Tea v2, modelled on `gh-dash`): category tabs, an app table, a rendered-README panel, native wizard pages and a keybinding footer. `tools install` builds the binary — host Go if present, otherwise a throwaway `golang:1.25-alpine` container — and never fails the install if it cannot. See [`tui/README.md`](tui/README.md) and [`docs/tui-migration.md`](docs/tui-migration.md).
+`./homelab.sh` with no arguments opens the **Go dashboard** in `tui/` (Bubble Tea v2, modelled on `gh-dash`): category tabs, an app table, a rendered-README panel, native wizard pages and a keybinding footer. `homelab install` builds the binary — host Go if present, otherwise a throwaway `golang:1.25-alpine` container — and never fails the install if it cannot. See [`tui/README.md`](tui/README.md) and [`docs/tui-migration.md`](docs/tui-migration.md).
 
-There is no menu fallback any more: the old `whiptail` menu (`lib/tui.sh`) and its `LT_NO_GO_TUI` switch are gone. If the binary is missing — or, in a checkout, older than any `tui/*.go`, `go.mod` or `go.sum` (`tui_bin_is_current`), so a pull or a local edit never leaves you running the old dashboard — `tools` runs the build ladder once more and, if that fails too, points at the command-line interface (`tools <command> <app>`), which never depended on the dashboard. Nothing uses `whiptail` any more.
+There is no menu fallback any more: the old `whiptail` menu (`lib/tui.sh`) and its `LT_NO_GO_TUI` switch are gone. If the binary is missing — or, in a checkout, older than any `tui/*.go`, `go.mod` or `go.sum` (`tui_bin_is_current`), so a pull or a local edit never leaves you running the old dashboard — `homelab` runs the build ladder once more and, if that fails too, points at the command-line interface (`homelab <command> <app>`), which never depended on the dashboard. Nothing uses `whiptail` any more.
 
 ### Wizard pages and command-line parameters
 
-An app's `wizard/` pages are answered in one of two ways, and `tools` never asks a question itself:
+An app's `wizard/` pages are answered in one of two ways, and `homelab` never asks a question itself:
 
-- **Dashboard:** asks them natively and hands the answers to bash in a state file (`LT_SKIP_WIZARD` + `LT_WIZARD_STATE`). Its review screen prints the equivalent command.
-- **Command line:** `tools setup|build|create <app> KEY=value ...`, e.g. `tools setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0`. `tools help <app>` lists an app's parameters, their choices and defaults. A parameter left out takes its default, so a plain `tools setup <app>` is still the scripted default install.
+- **Dashboard:** asks them natively and hands the answers to bash in a state file (`HL_SKIP_WIZARD` + `HL_WIZARD_STATE`). Its review screen prints the equivalent command.
+- **Command line:** `homelab setup|build|create <app> KEY=value ...`, e.g. `homelab setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0`. `homelab help <app>` lists an app's parameters, their choices and defaults. A parameter left out takes its default, so a plain `homelab setup <app>` is still the scripted default install.
 
 **Every wizard page needs a parameter name** (its `KEY`): the page's `arg|` name, or a `param|<NAME>` line for pages without one (checklists, and `.runtime` pages that feed no build arg). `scripts/lint-apps.sh` and the Go tests both enforce it. `arg` and `param` are reserved line keys, never item names. Value rules, all checked before anything is removed or built:
 
@@ -324,13 +324,13 @@ An app's `wizard/` pages are answered in one of two ways, and `tools` never asks
 
 Two `.buildarg` pages sharing an `arg|` (llama-cpp's Release and Build views) are one parameter. The parser is `wizard_from_args` in `lib/wizard.sh`; it fills the same `BUILD_ARGS`/`VARIANT`/`_WIZARD_SELECTIONS` globals the state file does, so nothing downstream knows which front-end answered.
 
-Apps with an `unmaintained` marker are greyed out in the dashboard, sorted to the bottom of their tab, and flagged in the footer and in `tools list`. They still install normally.
+Apps with an `unmaintained` marker are greyed out in the dashboard, sorted to the bottom of their tab, and flagged in the footer and in `homelab list`. They still install normally.
 
 ### Release pickers record what they installed
 
-The dashboard marks an installed app whose release picker now offers a newer version (`↑` in the IMAGE column, and the info panel opening on the notes of every release in between instead of the README; `n` switches back). For that it has to know what is installed, and `latest` is only resolved *inside* the build — so **every app with a `.buildarg` page writes the version it actually installed to `/usr/share/linux-tools/release`**, one line, in the picker's own form (`v1.4.0` if the picker lists `v1.4.0`, `0.166.0` if it lists bare versions). Resolve it from the installed thing itself where possible (`--version`, `package.json`, `dpkg-query`, package metadata), not from the build arg, which may be `latest`. A moving ref (`master`, `nightly`) is written as itself; the dashboard shows those as "tracks master" and never as out of date. `scripts/lint-apps.sh` fails an app with a picker and no release file.
+The dashboard marks an installed app whose release picker now offers a newer version (`↑` in the IMAGE column, and the info panel opening on the notes of every release in between instead of the README; `n` switches back). For that it has to know what is installed, and `latest` is only resolved *inside* the build — so **every app with a `.buildarg` page writes the version it actually installed to `/usr/share/homelab/release`**, one line, in the picker's own form (`v1.4.0` if the picker lists `v1.4.0`, `0.166.0` if it lists bare versions). Resolve it from the installed thing itself where possible (`--version`, `package.json`, `dpkg-query`, package metadata), not from the build arg, which may be `latest`. A moving ref (`master`, `nightly`) is written as itself; the dashboard shows those as "tracks master" and never as out of date. `scripts/lint-apps.sh` fails an app with a picker and no release file.
 
-`cmd_build` reads the file back right after the build (`record_install`, `lib/commands.sh`) and writes `${XDG_STATE_HOME:-~/.local/state}/linux-tools/installed/<app>`: `RELEASE`, `ARGS` (the build args), `VARIANT`, `IMAGE_ID`, `BUILT_AT`. The dashboard ignores a record whose `IMAGE_ID` is not the current image. An app built before records existed has none and shows no update state until its next build.
+`cmd_build` reads the file back right after the build (`record_install`, `lib/commands.sh`) and writes `${XDG_STATE_HOME:-~/.local/state}/homelab/installed/<app>`: `RELEASE`, `ARGS` (the build args), `VARIANT`, `IMAGE_ID`, `BUILT_AT`. The dashboard ignores a record whose `IMAGE_ID` is not the current image. An app built before records existed has none and shows no update state until its next build.
 
 What counts as "newer" is decided by the picker, not by GitHub: the candidates are the page's own items with the same tag prefix as the installed one (so llama-cpp's `v…` and `b…` pages are separate tracks), compared numerically, with pre-releases offered only to a pre-release install unless the track has nothing else. Keep a picker's list honest — a `tag-match|` for repos that publish several products — and the update check is honest too. Details: `tui/installed.go`, `tui/updates.go`, and "Update check" in `tui/README.md`.
 
@@ -341,7 +341,7 @@ What counts as "newer" is decided by the picker, not by GitHub: the candidates a
 - **Keep `ROADMAP.md` current**: if a task completes, unblocks, or adds a planned item, update `ROADMAP.md` to reflect the new state.
 - **Keep the screenshots current**: `README.md` embeds `docs/images/*.png`, generated by `scripts/screenshots.sh` from the dashboard's own `--render` mode. Rerun it after any change to the dashboard's layout, wizard pages, or the apps it shows; it needs `freeze` (`go install github.com/charmbracelet/freeze@latest`) and ImageMagick.
 - **Keep `README.md` current**: if a new app is added or an existing one changes significantly (new features, renamed exports, different usage), update `README.md`.
-- **Every new or touched app needs `apps/<name>/README.md`**: cover install, exported commands with examples, storage paths, and any GPU/env notes. Link to it from the main `README.md` table: `[`name`](apps/name/README.md)`. If you're modifying an existing app that doesn't have one, add it in the same change — the dashboard renders it in the info panel beside the app table, which is the user's primary reference for the app. `tools setup` deliberately does not print it (it prints the path only); use `post-install` for anything that must be seen right after an install.
+- **Every new or touched app needs `apps/<name>/README.md`**: cover install, exported commands with examples, storage paths, and any GPU/env notes. Link to it from the main `README.md` table: `[`name`](apps/name/README.md)`. If you're modifying an existing app that doesn't have one, add it in the same change — the dashboard renders it in the info panel beside the app table, which is the user's primary reference for the app. `homelab setup` deliberately does not print it (it prints the path only); use `post-install` for anything that must be seen right after an install.
 
 ## Releases
 
@@ -354,17 +354,17 @@ Distribution is a GitHub Release per CalVer tag; full detail in
   violation fails the build. Run it locally with `./scripts/lint-apps.sh`, and
   `--strict` to see what is still grandfathered.
 - **A release tree is identified by a `VERSION` file at its root** (`lib/release.sh`).
-  That is what switches `tools` to the versioned layout under
-  `~/.local/share/linux-tools/`, and what stops `cmd_build_tui` rebuilding the
+  That is what switches `homelab` to the versioned layout under
+  `~/.local/share/homelab/`, and what stops `cmd_build_tui` rebuilding the
   dashboard binary CI already shipped.
-- **Never link or write a path into a versioned directory.** `tools` and the
+- **Never link or write a path into a versioned directory.** `homelab` and the
   shell completion line both go through `<root>/current`, so an update is a
   symlink flip. `SCRIPT_DIR` resolves *through* that symlink to the real
   directory, so anything derived from it is version-specific and will be dead
   after the next update.
-- **`tools update` re-runs the bundled `install.sh`** rather than reimplementing
+- **`homelab update` re-runs the bundled `install.sh`** rather than reimplementing
   download-verify-swap. If you change the install layout, change it there.
-- Shellcheck runs over `tools.sh`, `install.sh`, `lib/`, `scripts/` and the
+- Shellcheck runs over `homelab.sh`, `install.sh`, `lib/`, `scripts/` and the
   completion script at `--severity=warning`. `lib/*.sh` are sourced and carry a
   `# shellcheck shell=bash` directive instead of a shebang.
 - Watch `((i++))` in any script with `set -e`: it evaluates to the pre-increment
@@ -396,7 +396,7 @@ Distribution is a GitHub Release per CalVer tag; full detail in
 - **Prebuilt kernel-headers tools (e.g. `tools/objtool/objtool`) are tied to the *host's* binutils, not the container's**: kernel-headers packages ship prebuilt binaries linked against whatever binutils built that kernel. On a rolling-release host (CachyOS, Arch) these can need a newer shared library (e.g. `libsframe.so.3`) than an older container distro packages, failing with `error while loading shared libraries: ... not found` — and since `/lib/modules`/`/usr/src` are mounted read-only, the container can't just rebuild the tool from source. Fix: `ldd` the prebuilt binary, and for each `not found` library, copy it from `/run/host/usr/lib` (Distrobox mounts the full host root read-only there in every container, no extra `create_flags` needed) into a small scratch dir, then point `LD_LIBRARY_PATH` at just that dir — never add the host's entire lib tree to `LD_LIBRARY_PATH` directly, or host copies of glibc/libstdc++/etc. can shadow the container's own and break the build in more confusing ways. See `apps/corefreq/Dockerfile.ubuntu`/`Dockerfile.arch` for the implementation.
 - **`pahole` is needed by any kernel with `CONFIG_DEBUG_INFO_BTF=y`**, not just Arch/CachyOS — this includes stock Ubuntu kernels. Missing it fails the module build late, at the BTF-encoding step (`gen-btf.sh: pahole: not found`), well after compilation succeeds — easy to mistake for a different problem. The **package name differs by distro**: Debian/Ubuntu calls it `dwarves`, Arch calls it `pahole` directly (there is no `dwarves` package on Arch — `pacman -S dwarves` fails with `target not found`, and critically, an unresolvable target aborts the *entire* `pacman -S` transaction, silently skipping every other package in the same command too). Install the right name for each base image regardless of distro.
 - **`distrobox-host-exec` needs `curl` or `wget` in the container** to bootstrap its own `host-spawn` helper binary on a fresh box (it's installed per-container, not shared via `$HOME`, so every new box needs this at least once). Without either, the very first `distrobox-host-exec` call in a box silently fails: the wrapper script exits early under its own `set -o errexit`, and if the caller also uses `set -e` (common in this repo's wrapper scripts), the failure can look like nothing happened at all — no error text, just an early return. Symptom to watch for: a script that calls `distrobox-host-exec sudo insmod ...` (or similar) prints its "doing X..." message and then returns with no further output, and `dmesg` shows no corresponding kernel-side attempt (confirming the failure happened before reaching the host command at all). Any minimal/from-scratch base image (Arch, slim Ubuntu, etc.) is exposed to this — install `curl` alongside whatever else the app needs.
-- **Electron/Chromium apps escape the box's cgroup**: they move themselves into their own `app-<name>-<pid>.scope` over the shared session bus, so `distrobox rm --force` (which only kills the container's `libpod-<id>.scope`) leaves them running on the deleted image, and `podman ps` no longer shows anything. `stop_box_processes` (`lib/helpers.sh`) stops them before `tools setup`/`tools rm` remove a box, matching processes by the container ID in `/proc/<pid>/root/run/.containerenv`. Any new removal path must call it first. Orca is where this showed up: its terminal daemon reconnected a relaunched Orca to the old box (see `apps/orca/.memory.md`).
+- **Electron/Chromium apps escape the box's cgroup**: they move themselves into their own `app-<name>-<pid>.scope` over the shared session bus, so `distrobox rm --force` (which only kills the container's `libpod-<id>.scope`) leaves them running on the deleted image, and `podman ps` no longer shows anything. `stop_box_processes` (`lib/helpers.sh`) stops them before `homelab setup`/`homelab rm` remove a box, matching processes by the container ID in `/proc/<pid>/root/run/.containerenv`. Any new removal path must call it first. Orca is where this showed up: its terminal daemon reconnected a relaunched Orca to the old box (see `apps/orca/.memory.md`).
 - **Don't let a trailing `|| true` swallow failures from an earlier `&&` in the same `RUN`**: `cmd1 && cmd2 || true` masks a `cmd1` failure just as much as a `cmd2` failure, because `&&`/`||` chain left-to-right at the same precedence (`(cmd1 && cmd2) || true`, not `cmd1 && (cmd2 || true)`). If only `cmd2` (e.g. a best-effort cache-clean step) should be allowed to fail, wrap it explicitly: `cmd1 && (cmd2 || true)`. Otherwise a broken `cmd1` — like a pacman install with a typo'd package name — reports success and commits an image layer that's silently missing everything it was supposed to install.
 
 ## Code Review Rules
@@ -407,19 +407,19 @@ these rules cover what they cannot see.
 ### Removing and rebuilding boxes
 
 - Flag any new path that removes a box (`distrobox rm`, `podman rm`, image removal) without first stopping the box's escaped processes. Electron/Chromium apps leave the container's cgroup, so `distrobox rm --force` leaves them running on the deleted image and a relaunch reconnects to it.
-  Safe path: call `stop_box_processes` before removing, as `tools setup` and `tools rm` do.
+  Safe path: call `stop_box_processes` before removing, as `homelab setup` and `homelab rm` do.
 - Flag destructive steps that run before user input is validated. A bad `KEY=value` or wizard answer must fail before the existing box or image is removed, not after.
 
 ### Host access from a box
 
 - Flag stderr redirected away from any `distrobox-host-exec sudo ...` call (`2>/dev/null`, `&>/dev/null` on the call itself). Each call can prompt for a password separately, and hiding the prompt makes the command silently never run.
   Safe path: keep `|| true` if failure is acceptable, but leave stderr attached. Redirecting a backgrounded daemon's output *inside* `sudo bash -c "..."` is fine.
-- Flag scripts that run on both sides without checking where they are. `distrobox-host-exec` exits 126 on the host, and host-only commands (`tools`, `podman`, `distrobox`) are missing in a box.
+- Flag scripts that run on both sides without checking where they are. `distrobox-host-exec` exits 126 on the host, and host-only commands (`homelab`, `podman`, `distrobox`) are missing in a box.
   Safe path: branch on `[ -f /run/.containerenv ]`.
 
 ### Release installs
 
-- Flag anything that writes or links a path derived from `SCRIPT_DIR` (or otherwise inside `versions/<ver>/`) into the user's environment: `~/.local/bin`, `.desktop` `Icon=`/`Exec=`, shell rc files. `tools update` prunes old version directories, so the link dies after the next update.
+- Flag anything that writes or links a path derived from `SCRIPT_DIR` (or otherwise inside `versions/<ver>/`) into the user's environment: `~/.local/bin`, `.desktop` `Icon=`/`Exec=`, shell rc files. `homelab update` prunes old version directories, so the link dies after the next update.
   Safe path: go through `<root>/current`, or copy the file out, as bundled icons are.
 
 ### Dockerfiles and shell

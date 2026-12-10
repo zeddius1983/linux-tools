@@ -14,12 +14,12 @@ import (
 //
 // The record is written by record_install (lib/commands.sh) after every build:
 // a release picker's "latest" is resolved inside the Dockerfile, which writes
-// the version it ended up with to /usr/share/linux-tools/release, and the
+// the version it ended up with to /usr/share/homelab/release, and the
 // backend reads that back while the image is fresh. Apps built before records
 // existed simply have none, and show no update state at all — every app is
 // rebuilt sooner or later, so there is no attempt to probe old images.
 
-// InstallRecord is one apps' $XDG_STATE_HOME/linux-tools/installed/<app>.
+// InstallRecord is one apps' $XDG_STATE_HOME/homelab/installed/<app>.
 type InstallRecord struct {
 	Release string // as the picker writes it: "v1.4.0", "0.166.0", "master"
 	Args    string // the build args it was built with, "K=v K=v"
@@ -37,7 +37,7 @@ func installRecordDir() string {
 		}
 		base = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(base, "linux-tools", "installed")
+	return filepath.Join(base, "homelab", "installed")
 }
 
 // loadInstallRecord reads an app's record, provided it describes the image

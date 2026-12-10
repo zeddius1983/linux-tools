@@ -14,7 +14,7 @@ account to use chats, projects, local files and Codex.
 ## Install
 
 ```bash
-tools setup chatgpt
+homelab setup chatgpt
 ```
 
 No wizard and no `create_flags`. The image picks the `amd64` or `arm64` package to
@@ -43,13 +43,13 @@ distrobox enter chatgpt-box -- sudo apt update
 distrobox enter chatgpt-box -- sudo apt install --only-upgrade chatgpt
 ```
 
-`tools setup chatgpt` also works: it rebuilds the image from the current `latest`
+`homelab setup chatgpt` also works: it rebuilds the image from the current `latest`
 package.
 
 ## Storage
 
 Distrobox shares your host `$HOME`, so the app's state lives where it would on a
-native install and survives `tools setup` rebuilds:
+native install and survives `homelab setup` rebuilds:
 
 | Path | Contents |
 |---|---|
@@ -63,7 +63,7 @@ native install and survives `tools setup` rebuilds:
   not on the host. Your files are the same because `$HOME` is shared, but
   toolchains installed only on the host are not on the box's `PATH`. Install what
   you need with `distrobox enter chatgpt-box -- sudo apt install …`. That change
-  lasts until the next `tools setup`.
+  lasts until the next `homelab setup`.
 - **Computer Use** isn't available in OpenAI's Linux preview yet. That's an
   upstream limitation and the container doesn't change it.
 - **Browser handler.** The `.desktop` lists `http`/`https` among its

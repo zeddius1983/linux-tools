@@ -25,11 +25,11 @@ same web chat page.
 ## Install
 
 ```bash
-tools setup strata
+homelab setup strata
 ```
 
 Two setup questions, both also available as command-line parameters
-(`tools help strata` lists them):
+(`homelab help strata` lists them):
 
 | Parameter | Values | Default |
 |---|---|---|
@@ -37,8 +37,8 @@ Two setup questions, both also available as command-line parameters
 | `STRATA_REF` | `latest`, or a release tag from `v0.2.0-beta` on | `latest` |
 
 ```bash
-tools setup strata STRATA_REF=v0.2.3.1
-tools setup strata STRATA_GPU=nvidia
+homelab setup strata STRATA_REF=v0.2.3.1
+homelab setup strata STRATA_GPU=nvidia
 ```
 
 The image is the same for both GPUs. `STRATA_GPU` picks the device passthrough
@@ -112,7 +112,7 @@ another port: `strata launch --port 8081`.
 
 ## Storage
 
-Everything lives in the shared `$HOME`, so `tools setup strata` (which rebuilds
+Everything lives in the shared `$HOME`, so `homelab setup strata` (which rebuilds
 the box) keeps all of it:
 
 | Path | Contents | Size |
@@ -127,7 +127,7 @@ To keep the models on another disk: `strata launch --data-dir /mnt/big/strata`.
 
 ## Updating
 
-- **Terminal:** it is baked into the image, so `tools setup strata` updates it.
+- **Terminal:** it is baked into the image, so `homelab setup strata` updates it.
   Existing generated launch manifests are migrated to the Terminal's stable
   `current` path on the next `strata` command, preserving models and custom
   settings across the container rebuild.
@@ -153,7 +153,7 @@ To keep the models on another disk: `strata launch --data-dir /mnt/big/strata`.
   -Hl`), so it is not raised in `create_flags`. With a low limit Strata warns
   and runs. To raise the limit, add a host `/etc/security/limits.d/` drop-in
   (`* hard memlock unlimited`, `* soft memlock unlimited`), then log in again
-  and run `tools setup strata`.
+  and run `homelab setup strata`.
 
 ## Notes
 

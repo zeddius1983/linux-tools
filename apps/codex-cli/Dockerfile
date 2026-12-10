@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -29,7 +29,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 
 # Codex release selected by wizard/00-release.buildarg. "latest" follows the
 # standalone installer's stable channel for non-interactive builds too.
-# CACHE_BUST is fresh on every `tools build/setup`, so the network install is
+# CACHE_BUST is fresh on every `homelab build/setup`, so the network install is
 # never satisfied by a stale container-build layer.
 ARG CACHE_BUST=0
 ARG CODEX_RELEASE=latest
@@ -45,10 +45,10 @@ RUN echo "==> Installing Codex ${CODEX_RELEASE} (cache-bust: ${CACHE_BUST})" \
 # The release actually installed, in the picker's own form ("0.166.0"), so the
 # dashboard can tell when a newer one is out — "latest" is resolved here, by the
 # binary itself. Read back by record_install (lib/commands.sh) after the build.
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && /usr/bin/codex --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*' | head -1 \
-       > /usr/share/linux-tools/release \
-    && test -s /usr/share/linux-tools/release
+       > /usr/share/homelab/release \
+    && test -s /usr/share/homelab/release
 
 # Optional host integrations, wired up by the setup wizard
 # (wizard/01-statusline.packages). Writes to ~/.codex/ on the host via the

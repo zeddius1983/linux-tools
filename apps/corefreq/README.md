@@ -11,7 +11,7 @@
 ## Install
 
 ```bash
-tools setup corefreq
+homelab setup corefreq
 corefreq-setup   # builds the kernel module against your running kernel, installs it, and sets up passwordless sudo
 ```
 
@@ -35,5 +35,5 @@ Re-run `corefreq-setup` any time you update the kernel — the module has to be 
 ## Notes
 
 - Requires kernel headers for your running kernel to be installed on the host (e.g. `linux-headers-$(uname -r)` on Debian/Ubuntu, or the matching `linux-*-headers` package on Arch-based distros).
-- **Two container images, picked automatically:** `tools setup corefreq` builds from `apps/corefreq/Dockerfile.ubuntu` on Debian/Ubuntu-family hosts and `Dockerfile.arch` (Arch Linux base) on Arch-family hosts (including CachyOS) — detected from the host's `/etc/os-release`. This matters because Arch-family kernels (CachyOS in particular) are built with Clang and carry Clang-only codegen flags that GCC can't parse; the Arch-based image ships a matching Clang/LLVM toolchain so the module builds correctly. No action needed; this is automatic.
+- **Two container images, picked automatically:** `homelab setup corefreq` builds from `apps/corefreq/Dockerfile.ubuntu` on Debian/Ubuntu-family hosts and `Dockerfile.arch` (Arch Linux base) on Arch-family hosts (including CachyOS) — detected from the host's `/etc/os-release`. This matters because Arch-family kernels (CachyOS in particular) are built with Clang and carry Clang-only codegen flags that GCC can't parse; the Arch-based image ships a matching Clang/LLVM toolchain so the module builds correctly. No action needed; this is automatic.
 - The module must be rebuilt (`corefreq-setup`) after every kernel upgrade.

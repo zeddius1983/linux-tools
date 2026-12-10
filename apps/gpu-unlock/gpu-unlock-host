@@ -3,8 +3,8 @@
 set -euo pipefail
 ROOT=''
 
-config_path() { echo "$ROOT/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf"; }
-state_path() { echo "$ROOT/var/lib/linux-tools/gpu-unlock"; }
+config_path() { echo "$ROOT/etc/modprobe.d/zz-homelab-gpu-unlock.conf"; }
+state_path() { echo "$ROOT/var/lib/homelab/gpu-unlock"; }
 fail() { echo "ERROR: $*" >&2; return 1; }
 valid_kernel() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; }
 valid_targets() {
@@ -198,7 +198,7 @@ set_targets() {
     check_conflicts
     initramfs_tool >/dev/null
     for marker in "$(state_path)"/kernels/*; do
-        if [[ -f "$marker" && -f "$ROOT/lib/modules/${marker##*/}/updates/linux-tools-gpu-unlock/gpu_unlock.ko" ]]; then found=1; fi
+        if [[ -f "$marker" && -f "$ROOT/lib/modules/${marker##*/}/updates/homelab-gpu-unlock/gpu_unlock.ko" ]]; then found=1; fi
     done
     (( found )) || { fail 'Run gpu_unlock install before changing boot settings.'; return 1; }
     previous="$(next_targets)"
@@ -227,12 +227,12 @@ install_host() {
     tool="$(select_initramfs_tool "$requested")"
     state="$(state_path)"
     config="$(config_path)"
-    install -d -o 0 -g 0 -m 755 "$state" "$state/kernels" "$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock"
+    install -d -o 0 -g 0 -m 755 "$state" "$state/kernels" "$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock"
     if [[ -f "$state/initramfs-tool" && "$(cat "$state/initramfs-tool")" != "$tool" ]]; then
         fail 'Backend differs from the installed integration. Uninstall first, then install with the new --initramfs value.'
         return 1
     fi
-    install -o 0 -g 0 -m 644 "$work/module/gpu_unlock.ko" "$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock/gpu_unlock.ko"
+    install -o 0 -g 0 -m 644 "$work/module/gpu_unlock.ko" "$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock/gpu_unlock.ko"
     firmware="$ROOT/usr/lib/firmware/gpu-unlock"
     # Shared parents are existing system directories; their owner/mode stays put.
     mkdir -p "$ROOT/usr/lib/firmware" "$ROOT/usr/share/licenses"
@@ -242,18 +242,18 @@ install_host() {
     [[ -f "$config" ]] || write_targets ''
     case "$tool" in
         mkinitcpio)
-            install -D -o 0 -g 0 -m644 "$work/boot/mkinitcpio.conf" "$ROOT/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf"
+            install -D -o 0 -g 0 -m644 "$work/boot/mkinitcpio.conf" "$ROOT/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf"
             ;;
         update-initramfs)
-            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-hook" "$ROOT/etc/initramfs-tools/hooks/linux-tools-gpu-unlock"
-            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-load" "$ROOT/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock"
+            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-hook" "$ROOT/etc/initramfs-tools/hooks/homelab-gpu-unlock"
+            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-load" "$ROOT/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock"
             ;;
         dracut)
             # check() includes it automatically only for kernels with our
             # module. Forcing add_dracutmodules would break new-kernel image
             # generation before that kernel has a container build.
-            install -d -o 0 -g 0 -m755 "$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock"
-            install -o 0 -g 0 -m755 "$work/boot/dracut/"*.sh "$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/"
+            install -d -o 0 -g 0 -m755 "$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock"
+            install -o 0 -g 0 -m755 "$work/boot/dracut/"*.sh "$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock/"
             ;;
     esac
     printf '6081407b312aa3139a2bed62bdda354f4ffddc1d\n' > "$state/kernels/$kernel"
@@ -299,14 +299,14 @@ uninstall_host() {
     chmod 644 "$(state_path)/initramfs-tool"
     # Remove only paths owned by this integration, keeping markers until images
     # have been rebuilt for every managed kernel.
-    rm -f "$(config_path)" "$ROOT/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf" \
-        "$ROOT/etc/initramfs-tools/hooks/linux-tools-gpu-unlock" \
-        "$ROOT/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock"
-    rm -rf "$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock"
+    rm -f "$(config_path)" "$ROOT/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf" \
+        "$ROOT/etc/initramfs-tools/hooks/homelab-gpu-unlock" \
+        "$ROOT/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock"
+    rm -rf "$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock"
     for marker in "$(state_path)"/kernels/*; do
         [[ -f "$marker" ]] || continue
         kernel="${marker##*/}"
-        rm -rf "$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock"
+        rm -rf "$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock"
         [[ ! -d "$ROOT/lib/modules/$kernel" ]] || depmod "$kernel"
     done
     # Other installations may still use this firmware; removing our module and

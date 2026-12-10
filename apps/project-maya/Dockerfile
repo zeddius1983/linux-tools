@@ -19,7 +19,7 @@ RUN apt-get update \
 COPY project-maya /usr/bin/project-maya
 RUN chmod +x /usr/bin/project-maya
 
-# tools build refreshes the source snapshot without invalidating the SDK layers.
+# homelab build refreshes the source snapshot without invalidating the SDK layers.
 ARG CACHE_BUST=0
 ARG MAYA_REF=latest
 RUN set -eu; \
@@ -33,5 +33,5 @@ RUN set -eu; \
     git clone --bare --depth 1 --branch "$ref" "$repo" /opt/project-maya.git; \
     version="$(git --git-dir=/opt/project-maya.git show HEAD:VERSION)"; \
     test -n "$version"; \
-    mkdir -p /usr/share/linux-tools; \
-    printf 'v%s\n' "$version" > /usr/share/linux-tools/release
+    mkdir -p /usr/share/homelab; \
+    printf 'v%s\n' "$version" > /usr/share/homelab/release

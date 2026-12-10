@@ -1,33 +1,33 @@
 #!/usr/bin/env bash
 #
-# linux-tools installer.
+# homelab installer.
 #
-#   curl -fsSL https://raw.githubusercontent.com/zeddius1983/linux-tools/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/zeddius1983/homelab/main/install.sh | bash
 #   curl -fsSL .../install.sh | bash -s -- --version v2026.09.1
 #
 # Installs a release tarball into a versioned directory and points `current` at
 # it, so an update is a download plus a symlink flip and a rollback is a symlink
 # flip on its own:
 #
-#   ~/.local/share/linux-tools/versions/2026.09.1/
-#   ~/.local/share/linux-tools/current -> versions/2026.09.1
-#   ~/.local/bin/tools -> ~/.local/share/linux-tools/current/tools.sh
+#   ~/.local/share/homelab/versions/2026.09.1/
+#   ~/.local/share/homelab/current -> versions/2026.09.1
+#   ~/.local/bin/homelab -> ~/.local/share/homelab/current/homelab.sh
 #
 # Nothing user-owned lives in those directories — wizard state is written to
-# ~/.cache/linux-tools — so old versions are safe to prune and safe to go back to.
+# ~/.cache/homelab — so old versions are safe to prune and safe to go back to.
 #
-# This same script is shipped inside every release tarball, and `tools update`
+# This same script is shipped inside every release tarball, and `homelab update`
 # runs it: there is exactly one implementation of download-verify-swap.
 
 set -euo pipefail
 
-REPO="zeddius1983/linux-tools"
-# LT_RELEASES_URL is a test seam: scripts/test-install-e2e.sh points it at a
+REPO="zeddius1983/homelab"
+# HL_RELEASES_URL is a test seam: scripts/test-install-e2e.sh points it at a
 # local server that mimics GitHub's redirects, so the download, checksum and
 # tag-resolution paths can be exercised without publishing anything.
-RELEASES_URL="${LT_RELEASES_URL:-https://github.com/$REPO/releases}"
+RELEASES_URL="${HL_RELEASES_URL:-https://github.com/$REPO/releases}"
 
-DATA_DIR="${LT_PREFIX:-${XDG_DATA_HOME:-$HOME/.local/share}/linux-tools}"
+DATA_DIR="${HL_PREFIX:-${XDG_DATA_HOME:-$HOME/.local/share}/homelab}"
 BIN_DIR="$HOME/.local/bin"
 
 WORKDIR=""          # scratch space for the download, removed on exit
@@ -54,14 +54,14 @@ die()  { printf '%serror:%s %s\n' "$C_ERR" "$C_OFF" "$*" >&2; exit 1; }
 
 usage() {
     cat <<EOF
-linux-tools installer
+homelab installer
 
 Usage: install.sh [options]
 
   --version <tag>     install a specific release (e.g. v2026.09.1) instead of
                       the latest one; also how you roll back
   --prefix <dir>      install root (default: $DATA_DIR)
-                      (the command is still linked as $BIN_DIR/tools)
+                      (the command is still linked as $BIN_DIR/homelab)
   --tarball <path>    install from a local tarball, skipping the download
   --keep <n>          keep the n most recent versions (default: $KEEP)
   --no-modify-rc      do not touch ~/.bashrc or the zsh completion fragment
@@ -92,7 +92,7 @@ done
 # Absolute from here on. `current` is created with a target that the symlink
 # stores verbatim, and a relative target is resolved against the directory
 # holding the link — so a relative --prefix would point current at
-# <prefix>/<prefix>/versions/... and every path built from it, the `tools`
+# <prefix>/<prefix>/versions/... and every path built from it, the `homelab`
 # command included, would dangle while the install still reported success.
 mkdir -p "$DATA_DIR" 2>/dev/null || die "cannot create $DATA_DIR"
 DATA_DIR="$(cd "$DATA_DIR" && pwd)"
@@ -121,11 +121,11 @@ preflight() {
 
     have sha256sum || warn "sha256sum not found — the download cannot be verified"
 
-    # Runtime prerequisites. linux-tools installs fine without them, but it
+    # Runtime prerequisites. homelab installs fine without them, but it
     # cannot do anything, so say so loudly rather than at first use.
     #
     # This gates a *first* install only. Updating an installation that already
-    # exists is not the moment to relitigate the host's setup: `tools update`
+    # exists is not the moment to relitigate the host's setup: `homelab update`
     # comes back through here, and refusing to move someone to a new release
     # because distrobox is currently missing helps nobody.
     local updating=0
@@ -138,7 +138,7 @@ preflight() {
         if ((SKIP_CHECKS || updating)); then
             warn "missing: ${missing[*]} — continuing anyway"
         else
-            printf '%serror:%s linux-tools needs %s on the host.\n' \
+            printf '%serror:%s homelab needs %s on the host.\n' \
                 "$C_ERR" "$C_OFF" "$(join_by ', ' "${missing[@]}")" >&2
             printf '       podman:    https://podman.io/docs/installation\n' >&2
             printf '       distrobox: https://distrobox.it/#installation\n' >&2
@@ -218,14 +218,14 @@ swap_current() {  # swap_current <version-dir>
     mv -Tf "$CURRENT_LINK.tmp" "$CURRENT_LINK"
 }
 
-# Hand off to the tree's own installer for the host-side wiring (the `tools`
+# Hand off to the tree's own installer for the host-side wiring (the `homelab`
 # symlink, shell completion, dashboard). One implementation, used by both
 # install kinds — and it links through `current`, not the versioned path, so
 # the next update does not leave a dead symlink behind.
 wire_host() {  # wire_host <version-dir>
     local -a args=()
     ((MODIFY_RC)) || args+=(--no-modify-rc)
-    "$1/tools.sh" install "${args[@]+"${args[@]}"}"
+    "$1/homelab.sh" install "${args[@]+"${args[@]}"}"
 }
 
 # Keep the newest $KEEP versions, never removing the one in use. Each tree is
@@ -253,15 +253,15 @@ prune_versions() {  # prune_versions <keep-version>
 
 summary() {  # summary <version> <version-dir>
     echo
-    printf '%s linux-tools %s installed%s\n' "$C_OK" "$1" "$C_OFF"
+    printf '%s homelab %s installed%s\n' "$C_OK" "$1" "$C_OFF"
     info "tree:    $2"
     info "current: $CURRENT_LINK"
-    info "command: $BIN_DIR/tools"
+    info "command: $BIN_DIR/homelab"
     echo
     if [[ ":$PATH:" != *":$BIN_DIR:"* ]]; then
         warn "$BIN_DIR is not on your PATH — add it to your shell profile."
     fi
-    echo "Open a new shell (or: source ~/.bashrc), then run: tools"
+    echo "Open a new shell (or: source ~/.bashrc), then run: homelab"
 }
 
 main() {
@@ -270,10 +270,10 @@ main() {
 
     local arch asset
     arch="$(detect_arch)"
-    asset="linux-tools-linux-${arch}.tar.gz"
+    asset="homelab-linux-${arch}.tar.gz"
 
     # 1. Work out which version is wanted, and short-circuit if it is already
-    #    unpacked — that turns `tools update --version <old>` into a symlink
+    #    unpacked — that turns `homelab update --version <old>` into a symlink
     #    flip with no network at all.
     local tag="" want_ver=""
     if [[ -n "$LOCAL_TARBALL" ]]; then
@@ -340,13 +340,13 @@ main() {
     fi
 
     # 3. Unpack, and take the version from the tree itself rather than the tag,
-    #    so the directory name always matches what `tools version` will report.
+    #    so the directory name always matches what `homelab version` will report.
     say "Unpacking..."
     mkdir -p "$tmp/tree"
     tar -xzf "$tarball" -C "$tmp/tree" --strip-components=1
 
-    [[ -f "$tmp/tree/tools.sh" ]] || die "that tarball does not look like linux-tools"
-    [[ -f "$tmp/tree/VERSION" ]]  || die "tarball has no VERSION file"
+    [[ -f "$tmp/tree/homelab.sh" ]] || die "that tarball does not look like homelab"
+    [[ -f "$tmp/tree/VERSION" ]]    || die "tarball has no VERSION file"
     local version
     version="$(tr -d '[:space:]' < "$tmp/tree/VERSION")"
     [[ -n "$version" ]] || die "tarball has an empty VERSION file"
@@ -357,7 +357,7 @@ main() {
         rm -rf -- "$dest"
     fi
     mv -T "$tmp/tree" "$dest"
-    chmod +x "$dest/tools.sh" "$dest/install.sh" 2>/dev/null || true
+    chmod +x "$dest/homelab.sh" "$dest/install.sh" 2>/dev/null || true
 
     # 4. Publish it, wire up the host, tidy up.
     swap_current "$dest"

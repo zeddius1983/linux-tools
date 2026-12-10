@@ -14,9 +14,9 @@ the dashboard, plus `gh`, `git`, and `jq`.
 ## Install
 
 ```bash
-tools setup antigravity-cli
-tools setup antigravity-cli AGY_CLI_RELEASE=1.5.26               # pin a specific release
-tools setup antigravity-cli STATUSLINE=statusline                # enable Gruvbox Powerline status line
+homelab setup antigravity-cli
+homelab setup antigravity-cli AGY_CLI_RELEASE=1.5.26               # pin a specific release
+homelab setup antigravity-cli STATUSLINE=statusline                # enable Gruvbox Powerline status line
 ```
 
 ## Optional integrations
@@ -33,7 +33,7 @@ install a Gruvbox Dark Powerline status line into `~/.gemini/antigravity-cli/`:
   existing custom script or `statusLine` config first).
 - Untick it in the wizard (or pass `STATUSLINE=none`) to remove it cleanly.
 
-If you previously installed the legacy `antigravity` box, `tools setup antigravity-cli`
+If you previously installed the legacy `antigravity` box, `homelab setup antigravity-cli`
 automatically removes the obsolete `antigravity-box` and its image while keeping
 your shared `$HOME` configuration intact.
 
@@ -62,5 +62,5 @@ conversation state survive rebuilds:
 
 - Supports `amd64` (`x64`) and `arm64` architectures.
 - Commands `agy` runs execute inside `antigravity-cli-box`, not on the host.
-- Rebuild with `tools setup antigravity-cli` (or select a new version in the
+- Rebuild with `homelab setup antigravity-cli` (or select a new version in the
   dashboard) to upgrade cleanly.

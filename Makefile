@@ -12,13 +12,13 @@ help:
 	@echo "Available apps: $(APPS)"
 
 setup-%:
-	./tools.sh setup $*
+	./homelab.sh setup $*
 
 build-%:
-	./tools.sh build $*
+	./homelab.sh build $*
 
 export-%:
-	./tools.sh export $*
+	./homelab.sh export $*
 
 rm-%:
-	./tools.sh rm $*
+	./homelab.sh rm $*

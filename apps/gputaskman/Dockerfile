@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -18,7 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # The release selected by wizard/00-release.buildarg, as a tag ("v0.3.5"), or
 # "latest", the non-interactive default. "latest" is resolved from the
 # releases/latest redirect, which has no API rate limit. The asset name uses
-# the bare version. CACHE_BUST is fresh on every `tools build/setup`, so "latest"
+# the bare version. CACHE_BUST is fresh on every `homelab build/setup`, so "latest"
 # is never satisfied by a stale layer.
 ARG CACHE_BUST=0
 ARG GPUTASKMAN_RELEASE=latest
@@ -51,11 +51,11 @@ RUN echo "==> Installing gputaskman ${GPUTASKMAN_RELEASE} (cache-bust: ${CACHE_B
 # dashboard's update check; read back by record_install (lib/commands.sh). The
 # launcher also names the host copy after it. gputaskman has no --version, so
 # it comes from the bundled package metadata.
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && d="$(ls -d /opt/gputaskman/_internal/gputaskman-*.dist-info)" \
     && v="${d##*/gputaskman-}" \
     && v="${v%.dist-info}" \
-    && test -n "$v" && echo "v$v" > /usr/share/linux-tools/release
+    && test -n "$v" && echo "v$v" > /usr/share/homelab/release
 
 # The launcher runs the bundle on the host; see the comment in the script.
 # /usr/bin, because exports resolve through `command -pv`.

@@ -17,7 +17,7 @@ You need a GitHub Copilot subscription (any plan, including Copilot Free) to use
 ## Install
 
 ```bash
-tools setup copilot-cli
+homelab setup copilot-cli
 ```
 
 ## Commands
@@ -73,7 +73,7 @@ keyring when one is reachable, otherwise into a plain-text file there):
 The installer runs at image-build time, so rebuilding is how you update:
 
 ```bash
-tools setup copilot-cli
+homelab setup copilot-cli
 ```
 
 This replaces the box and image; `~/.copilot/` is kept.

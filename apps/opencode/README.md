@@ -13,20 +13,20 @@ official installer, and the image also includes `git` and the GitHub CLI (`gh`).
 ## Install
 
 ```bash
-tools setup opencode
+homelab setup opencode
 ```
 
 The setup question can also be answered on the command line, which asks
-nothing and runs straight through. `tools help opencode` lists the releases;
+nothing and runs straight through. `homelab help opencode` lists the releases;
 leave the parameter out to get the newest:
 
 ```bash
-tools setup opencode OPENCODE_RELEASE=latest   # or a tag from tools help opencode
+homelab setup opencode OPENCODE_RELEASE=latest   # or a tag from homelab help opencode
 ```
 
 Setup asks one question: **which release** to install. The list is OpenCode's
 published GitHub releases, newest first (the default), with each release's notes
-beside it in the dashboard. A non-interactive `tools setup opencode` installs the
+beside it in the dashboard. A non-interactive `homelab setup opencode` installs the
 newest release.
 
 ### OpenCode 1 and 2
@@ -91,7 +91,7 @@ for a `v1.x` release, which can't run V2 plugins.
 
 ## Updating
 
-Rerun `tools setup opencode` and pick a newer release. The install step always
+Rerun `homelab setup opencode` and pick a newer release. The install step always
 re-downloads, so the build cache never keeps an old version.
 
 ## Storage
@@ -101,7 +101,7 @@ re-downloads, so the build cache never keeps an old version.
 | Path | Contents |
 |---|---|
 | `~/.config/opencode/` | Config (`opencode.json`/`opencode.jsonc`) and installed plugins |
-| `~/.config/opencode/plugins/opencode-local-discover.ts` | The local-server plugin. Overwritten from the image on each launch, and removed by `tools rm opencode` |
+| `~/.config/opencode/plugins/opencode-local-discover.ts` | The local-server plugin. Overwritten from the image on each launch, and removed by `homelab rm opencode` |
 | `~/.local/share/opencode/` | Provider logins (`auth.json`), sessions (`opencode.db`), logs |
 | `~/.cache/opencode/` | Cached model list (`models.json`) and helper binaries it downloads |
 
@@ -113,4 +113,4 @@ re-downloads, so the build cache never keeps an old version.
 - **API keys are never baked into the image.** Add them at runtime with
   `opencode auth login` or through provider environment variables.
 - OpenCode's own self-update writes to its install location inside the image and
-  is lost on the next rebuild. Use `tools setup opencode` instead.
+  is lost on the next rebuild. Use `homelab setup opencode` instead.

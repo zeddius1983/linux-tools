@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -41,10 +41,10 @@ RUN npm install -g "openclaw@${OPENCLAW_VERSION}" --allow-scripts=openclaw \
 
 # The release actually installed, as the picker writes it ("2026.10.9"), for
 # the dashboard's update check; read back by record_install (lib/commands.sh).
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && node -p "require('$(npm root -g)/openclaw/package.json').version" \
-       > /usr/share/linux-tools/release \
-    && test -s /usr/share/linux-tools/release
+       > /usr/share/homelab/release \
+    && test -s /usr/share/homelab/release
 
 # NodeSource sets npm's prefix to /usr, so the global bin lands at
 # /usr/bin/openclaw -- already on the system default PATH that `command -pv`

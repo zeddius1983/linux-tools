@@ -31,7 +31,7 @@ has_chrome_box() {
 # all while it bootstraps its host-spawn helper (see "distrobox-host-exec
 # pattern" in AGENTS.md). A probe run as that first call therefore reports "no
 # chrome-box" on every brand-new install and silently downgrades to xdg-open --
-# which is why the first launch after `tools setup` opened the default browser
+# which is why the first launch after `homelab setup` opened the default browser
 # instead of an app window. Burn a throwaway call, then probe with one retry.
 distrobox-host-exec true >/dev/null 2>&1 || true
 

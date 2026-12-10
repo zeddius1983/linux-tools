@@ -1,10 +1,10 @@
-# Bash completion for tools.sh
-# Installed automatically by: ./tools.sh install
+# Bash completion for homelab.sh
+# Installed automatically by: ./homelab.sh install
 
 # COMPREPLY=($(compgen ...)) is the standard bash-completion idiom; the words
 # compgen emits are exactly what should be split here.
 # shellcheck disable=SC2207
-_tools_complete() {
+_homelab_complete() {
     local cur prev script_path script_dir apps_dir commands apps
     cur="${COMP_WORDS[COMP_CWORD]}"
     prev="${COMP_WORDS[COMP_CWORD-1]}"
@@ -57,6 +57,6 @@ _tools_complete() {
     esac
 }
 
-complete -F _tools_complete tools
-complete -F _tools_complete tools.sh
-complete -F _tools_complete ./tools.sh
+complete -F _homelab_complete homelab
+complete -F _homelab_complete homelab.sh
+complete -F _homelab_complete ./homelab.sh

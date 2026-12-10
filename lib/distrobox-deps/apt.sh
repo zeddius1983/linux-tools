@@ -1,13 +1,13 @@
 #!/bin/sh
 # Preinstall distrobox-init's first-start apt packages (apt.txt) into an image.
 #
-# distrobox-init installs that list on every box's first start, and `tools
+# distrobox-init installs that list on every box's first start, and `homelab
 # setup` recreates the box each time, so without this every rebuild
 # re-downloads ~180 packages behind a silent "Installing basic packages...".
 # distrobox still runs its install on first start (it only checks for
 # /.containersetupdone), but with everything present it is a no-op.
 #
-# Reached from a Dockerfile through the build context `tools build` passes:
+# Reached from a Dockerfile through the build context `homelab build` passes:
 #   COPY --from=distrobox-deps . /tmp/distrobox-deps/
 #   RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 set -eu

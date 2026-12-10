@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -37,7 +37,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
 # the "v" is stripped. "latest" is npm's own dist-tag.
 # --ignore-scripts is upstream's recommended npm install: Pi needs no
 # dependency lifecycle scripts.
-# CACHE_BUST is fresh on every `tools build/setup`, so the network install is
+# CACHE_BUST is fresh on every `homelab build/setup`, so the network install is
 # never satisfied by a stale layer.
 ARG CACHE_BUST=0
 ARG PI_RELEASE=latest
@@ -47,9 +47,9 @@ RUN echo "==> Installing Pi ${PI_RELEASE} (cache-bust: ${CACHE_BUST})" \
 
 # The release actually installed, as the picker writes it ("v1.4.0"), for the
 # dashboard's update check; read back by record_install (lib/commands.sh).
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && v="$(node -p "require('$(npm root -g)/@earendil-works/pi-coding-agent/package.json').version")" \
-    && test -n "$v" && echo "v$v" > /usr/share/linux-tools/release
+    && test -n "$v" && echo "v$v" > /usr/share/homelab/release
 
 # NodeSource sets npm's prefix to /usr, so npm's shim lands at /usr/bin/pi.
 # Record where it points and replace it with our launcher, which names

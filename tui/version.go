@@ -24,7 +24,7 @@ const (
 	// updateRepo is the repo whose releases feed the check. Kept here rather
 	// than taken from a flag: a dashboard pointed at someone else's releases
 	// would be a strange thing to allow by accident.
-	updateRepo = "zeddius1983/linux-tools"
+	updateRepo = "zeddius1983/homelab"
 	// updateCheckEvery is how stale a cached answer may be. The check costs one
 	// redirect, but it happens on every dashboard launch, and a new release
 	// lands weekly at most — a day is already more often than it can matter.
@@ -51,7 +51,7 @@ func updateCachePath() string {
 		}
 		base = filepath.Join(home, ".cache")
 	}
-	return filepath.Join(base, "linux-tools", "update-check")
+	return filepath.Join(base, "homelab", "update-check")
 }
 
 // latestTagURL is the release page whose redirect names the newest tag.

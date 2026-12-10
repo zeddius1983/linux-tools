@@ -8,8 +8,8 @@
 # to the root complex (~1 GB/s + data corruption). Needed on hosts with the IOMMU
 # enabled, which re-enables ACS redirect on every boot.
 #
-# Invoked by `tools setup nvidia-acs-service` (runs on the host, so sudo has a real
-# TTY). `tools rm nvidia-acs-service` calls `install.sh uninstall`.
+# Invoked by `homelab setup nvidia-acs-service` (runs on the host, so sudo has a real
+# TTY). `homelab rm nvidia-acs-service` calls `install.sh uninstall`.
 #
 set -euo pipefail
 

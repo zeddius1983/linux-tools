@@ -88,7 +88,7 @@ func TestVersionLabel(t *testing.T) {
 	old := version
 	defer func() { version = old }()
 
-	m := newModel([]App{{Name: "x", Category: "Other"}}, "apps", "tools", false)
+	m := newModel([]App{{Name: "x", Category: "Other"}}, "apps", "homelab", false)
 
 	// A checkout build has no release version to show.
 	version = "dev"

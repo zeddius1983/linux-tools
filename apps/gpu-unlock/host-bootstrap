@@ -30,7 +30,7 @@ main() (
     umask 077
     local archive="$1" expected="$2" action="$3" snapshot
     shift 3
-    snapshot="$(mktemp -d /var/tmp/linux-tools-gpu-unlock.XXXXXXXX)"
+    snapshot="$(mktemp -d /var/tmp/homelab-gpu-unlock.XXXXXXXX)"
     trap 'rm -rf -- "$snapshot"' EXIT
     snapshot_bundle "$archive" "$expected" "$snapshot"
     case "$action" in

@@ -13,20 +13,20 @@ Installed from the **official native-binary install script** (`https://claude.ai
 ## Install
 
 ```bash
-tools setup claude-code
+homelab setup claude-code
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help claude-code` lists the parameters
+nothing and runs straight through. `homelab help claude-code` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup claude-code STATUSLINE=statusline
+homelab setup claude-code STATUSLINE=statusline
 ```
 
 Build time: ~1–2 minutes (downloads the ~240 MB native binary).
 
-During an interactive `tools setup`, a wizard offers **optional integrations** (see [Status line](#status-line-optional)). Skip it and you get the plain CLI; the wizard is skipped entirely on non-interactive/CLI-piped setups.
+During an interactive `homelab setup`, a wizard offers **optional integrations** (see [Status line](#status-line-optional)). Skip it and you get the plain CLI; the wizard is skipped entirely on non-interactive/CLI-piped setups.
 
 ## Commands
 
@@ -77,7 +77,7 @@ Right group:
 
 Segments with no data are omitted rather than rendered empty.
 
-Enable it by ticking **statusline** in the wizard during `tools setup claude-code`,
+Enable it by ticking **statusline** in the wizard during `homelab setup claude-code`,
 or apply it directly:
 
 ```bash
@@ -147,17 +147,17 @@ Anything written by `claude` from inside the container shows up on the host imme
 Rebuild the image to pick up a newer `claude`:
 
 ```bash
-tools setup claude-code
+homelab setup claude-code
 ```
 
 `setup` is idempotent — it removes the existing box and image first, then rebuilds from scratch. The install script always fetches the latest release.
 
-`claude install latest` from inside the container is **not** the right path here: that writes a binary to `$HOME/.local/share/claude/versions/...` on the host, but the host's `bin:claude` wrapper always invokes the container's `/usr/bin/claude` — so the update would be invisible to the exported command. Use `tools setup claude-code` instead.
+`claude install latest` from inside the container is **not** the right path here: that writes a binary to `$HOME/.local/share/claude/versions/...` on the host, but the host's `bin:claude` wrapper always invokes the container's `/usr/bin/claude` — so the update would be invisible to the exported command. Use `homelab setup claude-code` instead.
 
 ## Shell access
 
 ```bash
-tools enter claude-code           # via tools
+homelab enter claude-code           # via homelab
 distrobox enter claude-code-box   # directly via distrobox
 ```
 

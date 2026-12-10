@@ -7,7 +7,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -54,9 +54,9 @@ RUN set -eu; \
 
 # The release actually installed, as the picker lists it ("v0.3.0"), for the
 # dashboard's update check; read back by record_install (lib/commands.sh).
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && v="$(/opt/loom/bin/python -c 'from importlib.metadata import version; print(version("hrx-loom").split("+")[0])')" \
-    && test -n "$v" && echo "v$v" > /usr/share/linux-tools/release
+    && test -n "$v" && echo "v$v" > /usr/share/homelab/release
 
 # Exports need their commands in /usr/bin (command -pv skips /usr/local/bin and
 # the venv). Wrappers rather than symlinks: the native tools find libloomc.so

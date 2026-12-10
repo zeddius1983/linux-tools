@@ -41,7 +41,7 @@ func TestREADMEClickOpensScrolledLink(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, app.Name, "README.md"), []byte(readme), 0644); err != nil {
 		t.Fatal(err)
 	}
-	m := newModel([]App{app}, dir, "tools", false)
+	m := newModel([]App{app}, dir, "homelab", false)
 	m.w, m.h = 100, 24
 	m.info.scroll(100)
 
@@ -65,8 +65,8 @@ func TestREADMEClickOpensScrolledLink(t *testing.T) {
 	hostExecPath, mouseEnabled = "", true
 	t.Setenv("PATH", dir)
 	capture := filepath.Join(dir, "opened")
-	t.Setenv("LT_TEST_OPENED", capture)
-	opener := "#!/bin/sh\n[ \"$#\" = 1 ] && printf '%s' \"$1\" > \"$LT_TEST_OPENED\"\n"
+	t.Setenv("HL_TEST_OPENED", capture)
+	opener := "#!/bin/sh\n[ \"$#\" = 1 ] && printf '%s' \"$1\" > \"$HL_TEST_OPENED\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "xdg-open"), []byte(opener), 0755); err != nil {
 		t.Fatal(err)
 	}

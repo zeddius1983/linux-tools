@@ -27,7 +27,7 @@ LEGACY_NO_README=()
 # one set up (AGENTS.md, "Known pitfalls").
 LEGACY_UNQUALIFIED_FROM=()
 
-# `tools list` prints descriptions in a 30-character column. The dashboard sizes
+# `homelab list` prints descriptions in a 30-character column. The dashboard sizes
 # its own columns, but a label longer than this is truncated there on a narrow
 # terminal too.
 MAX_DESCRIPTION=30
@@ -130,8 +130,8 @@ check_app() {
         # the dashboard has nothing to compare the newest release against (see
         # record_install in lib/commands.sh).
         if compgen -G "$d/wizard/*.buildarg" >/dev/null \
-            && ! grep -qs '/usr/share/linux-tools/release' "$d"/Dockerfile "$d"/Dockerfile.ubuntu "$d"/Dockerfile.arch; then
-            fail "$app" "has a .buildarg release picker but its Dockerfile does not write /usr/share/linux-tools/release (the installed version, in the picker's own form)"
+            && ! grep -qs '/usr/share/homelab/release' "$d"/Dockerfile "$d"/Dockerfile.ubuntu "$d"/Dockerfile.arch; then
+            fail "$app" "has a .buildarg release picker but its Dockerfile does not write /usr/share/homelab/release (the installed version, in the picker's own form)"
         fi
 
         # ── exports ─────────────────────────────────────────────────────────
@@ -176,12 +176,12 @@ check_app() {
         if [[ -z "${desc// /}" ]]; then
             fail "$app" "description is empty"
         elif (( ${#desc} > MAX_DESCRIPTION )); then
-            fail "$app" "description is ${#desc} chars, over the $MAX_DESCRIPTION-char 'tools list' column"
+            fail "$app" "description is ${#desc} chars, over the $MAX_DESCRIPTION-char 'homelab list' column"
         fi
     fi
 
     # ── wizard pages ────────────────────────────────────────────────────────
-    # Every page needs a command-line KEY (tools setup <app> KEY=value): its
+    # Every page needs a command-line KEY (homelab setup <app> KEY=value): its
     # arg| name, or a param| line when it has none (lib/wizard.sh).
     local page
     for page in "$d"/wizard/[0-9][0-9]-*.*; do
@@ -226,7 +226,7 @@ check_app() {
     [[ -f "$d/.memory.md" ]] || printf 'note:   %s: no .memory.md\n' "$app"
 
     # ── host-paths ──────────────────────────────────────────────────────────
-    # The parser `tools rm` uses; the subshell keeps helpers.sh out of this script.
+    # The parser `homelab rm` uses; the subshell keeps helpers.sh out of this script.
     local err
     # shellcheck source=lib/helpers.sh
     if [[ -f "$d/host-paths" ]] \

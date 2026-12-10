@@ -1,4 +1,4 @@
-module github.com/zeddius1983/linux-tools/tui
+module github.com/zeddius1983/homelab/tui
 
 go 1.25.8
 

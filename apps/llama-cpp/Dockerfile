@@ -4,7 +4,7 @@
 #   wizard/00-gpu.runtime      -> LLAMA_GPU  (also selects create_flags.<value>)
 #   wizard/01-release.buildarg -> LLAMA_REF  (vX.Y.Z releases)
 #   wizard/02-build.buildarg   -> LLAMA_REF  (b#### builds; same step, [/] view)
-# Both have defaults, so a non-interactive `tools setup llama-cpp` builds
+# Both have defaults, so a non-interactive `homelab setup llama-cpp` builds
 # ROCm 7.2.4 at the newest vX.Y.Z release.
 #
 #   rocm    ROCm 7.2.4 (HIP) + Vulkan (Mesa RADV)
@@ -61,7 +61,7 @@ RUN apt-get update \
 # build number is that tag's; it also builds with LLAMA_BUILD_IS_DEV=OFF so
 # --version says "0.6.0" rather than "0.6.0-dev", as upstream's release does.
 #
-# CACHE_BUST is passed fresh by tools.sh on every build, forcing this layer to
+# CACHE_BUST is passed fresh by homelab.sh on every build, forcing this layer to
 # re-run instead of reusing a stale cached clone; the apt layers above stay
 # cached.
 ARG CACHE_BUST=0
@@ -168,7 +168,7 @@ FROM runtime-${LLAMA_GPU}
 ARG LLAMA_GPU
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -189,7 +189,7 @@ COPY --from=build /stage/lib/ /opt/llama-cpp/
 COPY --from=build /stage/gguf-py/ /opt/llama-cpp/gguf-py/
 # The resolved tag ("v4.0.1" or "b12008", never "latest"/"nightly"), for the
 # dashboard's update check; read back by record_install (lib/commands.sh).
-COPY --from=build /stage/release /usr/share/linux-tools/release
+COPY --from=build /stage/release /usr/share/homelab/release
 
 # Register /opt/llama-cpp so ld.so finds libllama-*-impl.so and other build-time shared libs
 RUN echo /opt/llama-cpp > /etc/ld.so.conf.d/llama-cpp.conf && ldconfig
