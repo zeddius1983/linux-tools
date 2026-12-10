@@ -25,8 +25,10 @@ The setup wizard (`01-statusline.packages`, or `STATUSLINE=statusline`) can
 install a Gruvbox Dark Powerline status line into `~/.gemini/antigravity-cli/`:
 
 - Installs `~/.gemini/antigravity-cli/statusline.sh` (host OS icon, directory,
-  git status, model, agent/mode, context window, cache hit rate, quota
-  remaining + reset countdown, and clock).
+  git status, cached GitHub PR status as a clickable OSC 8 link, model,
+  agent/mode, context window, cache hit rate, separate `5h` and `7d` quota
+  remaining + reset countdowns matching `claude-code` and `codex-cli`, and
+  clock).
 - Sets `statusLine` in `~/.gemini/antigravity-cli/settings.json` (backing up any
   existing custom script or `statusLine` config first).
 - Untick it in the wizard (or pass `STATUSLINE=none`) to remove it cleanly.
