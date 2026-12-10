@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Wrapper for the Harbor CLI inside terminal-bench-box.
+# Do not override DOCKER_HOST here: `/usr/bin/podman` sets CONTAINER_HOST and
+# DOCKER_HOST for `-e podman`, while `-e docker` must keep talking to the
+# host's Docker daemon (or whatever DOCKER_HOST/DOCKER_CONTEXT the user set).
+set -euo pipefail
+
+exec /opt/harbor/venv/bin/harbor "$@"

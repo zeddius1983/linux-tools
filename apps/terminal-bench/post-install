@@ -1,0 +1,6 @@
+Next steps:
+  tbench --list-models                                # discover running local LLM servers
+  tbench --list-tasks                                 # list all tasks in Terminal-Bench 4.1
+  tbench --dry-run                                    # preview the harbor run command
+  tbench --url http://localhost:8080/v1 -l 1          # run 1 Terminal-Bench 4 task
+  harbor --help                                       # full Harbor CLI

@@ -27,6 +27,8 @@ func (i iconSet) category(name string) string {
 	switch name {
 	case "AI / LLM":
 		return "\uf0e7 " // bolt
+	case "Benchmarks":
+		return "\uf0e4 " // tachometer / gauge
 	case "Development":
 		return "\uf121 " // code
 	case "System":

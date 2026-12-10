@@ -90,6 +90,12 @@ reports from other distros are welcome.
 | [`unsloth`](apps/unsloth/README.md) | LLM fine-tuning on ROCm |
 | [`vllm`](apps/vllm/README.md) | OpenAI-compatible LLM inference server (AMD or NVIDIA) |
 
+### Benchmarks
+
+| App | What it is |
+|---|---|
+| [`terminal-bench`](apps/terminal-bench/README.md) | Terminal-Bench 4.1 evaluation suite via Harbor (`tbench`, `harbor`) for local and remote LLMs |
+
 ### Development
 
 | App | What it is |
