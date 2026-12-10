@@ -41,7 +41,8 @@ cmd_build() {
 # IMAGE_ID ties it to the image it describes, so the dashboard ignores a record
 # whose image was rebuilt or removed some other way. Best-effort throughout: a
 # missing record costs the update marker, never the install.
-install_record_dir() { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/homelab/installed"; }
+install_record_dir()        { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/homelab/installed"; }
+legacy_install_record_dir() { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/linux-tools/installed"; }
 
 app_has_release_picker() {
     compgen -G "$APPS_DIR/$1/wizard/*.buildarg" >/dev/null
@@ -68,13 +69,14 @@ record_install() {
         printf 'IMAGE_ID=%s\n' "$image_id"
         printf 'BUILT_AT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     } > "$dir/$app.tmp" && mv "$dir/$app.tmp" "$dir/$app"
+    rm -f "$(legacy_install_record_dir)/$app"
     [[ -n "$release" ]] && echo "==> Installed '$app' release ${release}"
     return 0
 }
 
 cmd_create() {
     local app="$1" box image
-    box="$(box_name "$app")"; image="$(image_name "$app")"
+    box="$(box_name "$app")"; image="$(active_image_name "$app")"
     if box_exists "$app"; then
         echo "==> Distrobox '$box' already exists, skipping"
         return
@@ -329,8 +331,8 @@ cmd_setup() {
             fi
             remove_box_shortcuts "$prev_box"
             if image_exists "$previous_app"; then
-                echo "==> Removing renamed image '$(image_name "$previous_app")'..."
-                $RUNTIME rmi "$(image_name "$previous_app")"
+                echo "==> Removing renamed image '$(active_image_name "$previous_app")'..."
+                remove_app_images "$previous_app"
             fi
         fi
     fi
@@ -338,7 +340,7 @@ cmd_setup() {
         stop_box_processes "$app"
         distrobox rm --force "$(box_name "$app")"
     fi
-    image_exists "$app" && $RUNTIME rmi "$(image_name "$app")"
+    remove_app_images "$app"
     cmd_build  "$app"
     cmd_create "$app"
     cmd_export "$app"

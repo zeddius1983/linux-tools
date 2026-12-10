@@ -20,6 +20,7 @@ type App struct {
 	// Record what the build that made it installed — nil for an app built
 	// before install records existed, or whose record names another image.
 	ImageID    string
+	ImageRef   string
 	Record     *InstallRecord
 	HasBox     bool
 	BoxRunning bool
@@ -48,6 +49,18 @@ func (a App) Label() string {
 
 // ImageName mirrors image_name() in lib/helpers.sh.
 func (a App) ImageName() string { return "homelab/" + a.Name + ":latest" }
+
+// LegacyImageName is the pre-rename image ref for apps built under linux-tools.
+func (a App) LegacyImageName() string { return "linux-tools/" + a.Name + ":latest" }
+
+// ActiveImageName returns the local image ref when built (including a
+// pre-rename linux-tools image), or ImageName() when not built.
+func (a App) ActiveImageName() string {
+	if a.ImageRef != "" {
+		return a.ImageRef
+	}
+	return a.ImageName()
+}
 
 // BoxName mirrors box_name() in lib/helpers.sh.
 func (a App) BoxName() string { return a.Name + "-box" }
@@ -156,7 +169,11 @@ func LoadApps(appsDir string) ([]App, error) {
 			app.HasWizard = true
 		}
 		app.Exports = readExports(filepath.Join(appsDir, e.Name(), "exports"))
-		app.ImageID, app.HasImage = images[app.ImageName()]
+		if id, ok := images[app.ImageName()]; ok {
+			app.ImageID, app.ImageRef, app.HasImage = id, app.ImageName(), true
+		} else if id, ok := images[app.LegacyImageName()]; ok {
+			app.ImageID, app.ImageRef, app.HasImage = id, app.LegacyImageName(), true
+		}
 		if app.HasImage {
 			app.Record = loadInstallRecord(app.Name, app.ImageID)
 		}

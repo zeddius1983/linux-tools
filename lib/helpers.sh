@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # ── Naming ───────────────────────────────────────────────────────────────────
 
-image_name() { echo "homelab/$1:latest"; }
-box_name()   { echo "$1-box"; }
+image_name()        { echo "homelab/$1:latest"; }
+legacy_image_name() { echo "linux-tools/$1:latest"; }
+box_name()          { echo "$1-box"; }
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
 
@@ -14,7 +15,7 @@ require_runtime() {
     [[ -n "${RUNTIME:-}" ]] && return 0
     echo "Error: neither podman nor docker found." >&2
     if [[ -f /run/.containerenv ]]; then
-        echo "       running inside a container; invoke via 'distrobox-host-exec tools ...' or from the host." >&2
+        echo "       running inside a container; invoke via 'distrobox-host-exec homelab ...' or from the host." >&2
     else
         echo "       podman: https://podman.io/docs/installation" >&2
     fi
@@ -39,7 +40,26 @@ github_curl() {
 # ── Status helpers ───────────────────────────────────────────────────────────
 
 image_exists() {
-    $RUNTIME image exists "$(image_name "$1")" 2>/dev/null
+    $RUNTIME image exists "$(image_name "$1")" 2>/dev/null \
+        || $RUNTIME image exists "$(legacy_image_name "$1")" 2>/dev/null
+}
+
+active_image_name() {
+    if $RUNTIME image exists "$(image_name "$1")" 2>/dev/null; then
+        image_name "$1"
+    elif $RUNTIME image exists "$(legacy_image_name "$1")" 2>/dev/null; then
+        legacy_image_name "$1"
+    else
+        image_name "$1"
+    fi
+}
+
+remove_app_images() {
+    local img
+    for img in "$(image_name "$1")" "$(legacy_image_name "$1")"; do
+        $RUNTIME image exists "$img" 2>/dev/null && $RUNTIME rmi "$img"
+    done
+    return 0
 }
 
 box_exists() {

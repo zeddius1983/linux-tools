@@ -28,7 +28,7 @@ type InstallRecord struct {
 	BuiltAt time.Time
 }
 
-func installRecordDir() string {
+func stateSubdir(project, sub string) string {
 	base := os.Getenv("XDG_STATE_HOME")
 	if base == "" {
 		home, err := os.UserHomeDir()
@@ -37,15 +37,26 @@ func installRecordDir() string {
 		}
 		base = filepath.Join(home, ".local", "state")
 	}
-	return filepath.Join(base, "homelab", "installed")
+	return filepath.Join(base, project, sub)
 }
 
+func installRecordDir() string       { return stateSubdir("homelab", "installed") }
+func legacyInstallRecordDir() string { return stateSubdir("linux-tools", "installed") }
+
 // loadInstallRecord reads an app's record, provided it describes the image
-// that is there now. A record for another image — rebuilt outside tools, or
+// that is there now. A record for another image — rebuilt outside homelab, or
 // left behind by a build that failed after the old image was removed — would
-// describe something that is not installed, so it is ignored.
+// describe something that is not installed, so it is ignored. Falls back to
+// the pre-rename linux-tools state directory so existing installs keep their
+// version and update status until rebuilt.
 func loadInstallRecord(app, imageID string) *InstallRecord {
-	dir := installRecordDir()
+	if r := loadInstallRecordFrom(installRecordDir(), app, imageID); r != nil {
+		return r
+	}
+	return loadInstallRecordFrom(legacyInstallRecordDir(), app, imageID)
+}
+
+func loadInstallRecordFrom(dir, app, imageID string) *InstallRecord {
 	if dir == "" {
 		return nil
 	}

@@ -956,7 +956,7 @@ func (m *model) contextLine() string {
 	case a.HostOnly:
 		img = styDesc.Render("installs to the host")
 	case a.HasImage:
-		img = styStatusOK.Render(a.ImageName())
+		img = styStatusOK.Render(a.ActiveImageName())
 	default:
 		img = styStatusNo.Render(a.ImageName() + " (not built)")
 	}
