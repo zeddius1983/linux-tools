@@ -69,11 +69,13 @@ discover_servers() {
     /opt/harbor/venv/bin/python - "$@" <<'PY'
 import concurrent.futures
 import json
+import os
 import socket
 import sys
 import urllib.request
 
 ports = list(range(8000, 8100)) + [1234] + list(range(52625, 52635))
+api_key = os.environ.get("OPENAI_API_KEY")
 
 def port_open(port: int) -> int | None:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -86,7 +88,10 @@ def port_open(port: int) -> int | None:
     return None
 
 def fetch_json(url: str, timeout: float = 1.5):
-    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    headers = {"Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
@@ -149,20 +154,27 @@ else:
 PY
 }
 
-probe_url_first_model() {
+probe_url_model() {
     local url="$1"
-    /opt/harbor/venv/bin/python - "$url" <<'PY'
+    local requested_model="${2:-}"
+    /opt/harbor/venv/bin/python - "$url" "$requested_model" <<'PY'
 import json
+import os
 import sys
 import urllib.parse
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+requested = sys.argv[2] if len(sys.argv) > 2 else ""
 parsed = urllib.parse.urlparse(base)
 root = f"{parsed.scheme}://{parsed.netloc}"
+api_key = os.environ.get("OPENAI_API_KEY")
 
 def fetch(u: str, timeout: float = 2.0):
-    req = urllib.request.Request(u, headers={"Accept": "application/json"})
+    headers = {"Accept": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    req = urllib.request.Request(u, headers=headers)
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", errors="replace"))
 
@@ -177,7 +189,22 @@ if not isinstance(items, list) or not items:
     print(f"error: {base}/models returned no models", file=sys.stderr)
     sys.exit(1)
 
-m = items[0]
+m = None
+if requested:
+    candidates = {requested}
+    for prefix in ("openai/", "hosted_vllm/", "ollama/", "ollama_chat/", "anthropic/", "gemini/", "openrouter/", "vllm/"):
+        if requested.startswith(prefix):
+            candidates.add(requested[len(prefix):])
+    for item in items:
+        if isinstance(item, dict) and item.get("id") in candidates:
+            m = item
+            break
+    if m is None:
+        print(json.dumps({"id": requested, "context": None}))
+        sys.exit(0)
+else:
+    m = items[0]
+
 ctx = m.get("max_model_len") or m.get("context_length")
 if not ctx:
     try:
@@ -304,9 +331,9 @@ if [[ -n "$URL" ]]; then
     fi
     if [[ -z "$MODEL" || -z "$CONTEXT" ]]; then
         if [[ -n "$MODEL" ]]; then
-            info_json="$(probe_url_first_model "$URL" 2>/dev/null || true)"
+            info_json="$(probe_url_model "$URL" "$MODEL" 2>/dev/null || true)"
         else
-            info_json="$(probe_url_first_model "$URL" || true)"
+            info_json="$(probe_url_model "$URL" || true)"
         fi
         if [[ -n "$info_json" ]]; then
             if [[ -z "$MODEL" ]]; then
