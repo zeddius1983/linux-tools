@@ -962,7 +962,7 @@ func TestTableHostBadgeAndVersionColumn(t *testing.T) {
 		wantBadge string
 	}{
 		{nerd: false, wantBadge: "(host)"},
-		{nerd: true, wantBadge: "\ue0b6\u2095\u2092\u209b\u209c\ue0b4"},
+		{nerd: true, wantBadge: "\ue0b6\u029c\u1d0f\ua731\u1d1b\ue0b4"},
 	} {
 		m := newModel(apps, t.TempDir(), "tools", tc.nerd)
 		m.w, m.h = 120, 24

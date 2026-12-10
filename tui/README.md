@@ -395,7 +395,7 @@ host-only ones:
 | BOX | `●` | box exists and is running |
 | BOX | `○` | box exists, stopped |
 | BOX | `✗` | no box |
-| IMAGE / BOX | `ₕₒₛₜ` | host-only app — installs to the host, no image or box (`--ascii`: `(host)`) |
+| IMAGE / BOX | `ʜᴏꜱᴛ` | host-only app — installs to the host, no image or box (`--ascii`: `(host)`) |
 
 `?` shows this legend in the app. Every value is one cell, so the glyphs align
 down the column by construction; the footer names the image reference in full

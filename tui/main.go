@@ -764,7 +764,7 @@ func (m *model) versionCell(a App) (string, lipgloss.Style) {
 }
 
 // renderHostBadge draws a rounded-cap pill badge for host-only apps:
-// subscript "ₕₒₛₜ" inside Nerd Font rounded caps, or "(host)" under --ascii.
+// small-caps "ʜᴏꜱᴛ" inside Nerd Font rounded caps, or "(host)" under --ascii.
 func renderHostBadge(nerd, sel, dim bool) string {
 	if nerd {
 		fill, fg := colBorder, colGlyph
@@ -777,7 +777,7 @@ func renderHostBadge(nerd, sel, dim bool) string {
 			capSty = capSty.Background(colSelBg)
 			txtSty = txtSty.Bold(true)
 		}
-		return capSty.Render("\ue0b6") + txtSty.Render("\u2095\u2092\u209b\u209c") + capSty.Render("\ue0b4")
+		return capSty.Render("\ue0b6") + txtSty.Render("\u029c\u1d0f\ua731\u1d1b") + capSty.Render("\ue0b4")
 	}
 	capSty, txtSty := styBorder, styGlyph
 	if dim {
