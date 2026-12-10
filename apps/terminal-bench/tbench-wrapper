@@ -323,10 +323,13 @@ if [[ -z "$URL" && -z "$MODEL" ]]; then
     fi
 fi
 
-# Normalize --url (append /v1 if no path component was supplied).
+# Normalize --url: append /v1 only when no path component was supplied
+# (e.g. http://localhost:8080 -> http://localhost:8080/v1), preserving any
+# explicit base path such as /v1beta/openai.
 if [[ -n "$URL" ]]; then
     URL="${URL%/}"
-    if [[ "$URL" != */v1 && "$URL" != */v1/* ]]; then
+    url_no_scheme="${URL#*://}"
+    if [[ "$url_no_scheme" != */* ]]; then
         URL="${URL}/v1"
     fi
     if [[ -z "$MODEL" || -z "$CONTEXT" ]]; then
