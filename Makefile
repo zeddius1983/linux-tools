@@ -1,6 +1,11 @@
 APPS := $(notdir $(patsubst %/,%,$(wildcard apps/*/)))
 
-.PHONY: help $(addprefix setup-,$(APPS)) $(addprefix build-,$(APPS)) $(addprefix export-,$(APPS)) $(addprefix rm-,$(APPS))
+SETUP_TARGETS  := $(addprefix setup-,$(APPS))
+BUILD_TARGETS  := $(addprefix build-,$(APPS))
+EXPORT_TARGETS := $(addprefix export-,$(APPS))
+RM_TARGETS     := $(addprefix rm-,$(APPS))
+
+.PHONY: help $(SETUP_TARGETS) $(BUILD_TARGETS) $(EXPORT_TARGETS) $(RM_TARGETS)
 
 help:
 	@echo "Usage:"
@@ -11,14 +16,14 @@ help:
 	@echo ""
 	@echo "Available apps: $(APPS)"
 
-setup-%:
+$(SETUP_TARGETS): setup-%:
 	./tools.sh setup $*
 
-build-%:
+$(BUILD_TARGETS): build-%:
 	./tools.sh build $*
 
-export-%:
+$(EXPORT_TARGETS): export-%:
 	./tools.sh export $*
 
-rm-%:
+$(RM_TARGETS): rm-%:
 	./tools.sh rm $*
