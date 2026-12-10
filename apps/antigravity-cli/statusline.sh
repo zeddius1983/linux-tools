@@ -2,13 +2,14 @@
 # Antigravity CLI status line, styled to match apps/claude-code/statusline.sh
 # and ~/.config/starship.toml (palette: gruvbox_dark).
 #
-#   left:  os_icon, dir, vcs (branch + status + ahead/behind)
+#   left:  os_icon, dir, vcs (branch + status + ahead/behind), pull request
 #   right: model, agent / cycle_mode, context window, cache read/write,
-#          quota remaining + reset countdown, context (user@host, ssh/root only), time
+#          5h/7d quotas + reset countdowns, context (user@host, ssh/root only), time
 #
 # Perf note: runs on every state update (5s timeout), so all JSON fields are
 # pulled in a single jq call, git state in a single `status --porcelain=v2
-# --branch` call parsed by one awk pass, and the clock in one `date` call.
+# --branch` call parsed by one awk pass, PR state is cached in $TMPDIR (90s TTL),
+# and the clock + epoch share one `date` call.
 
 input=$(cat)
 
@@ -18,14 +19,38 @@ IFS=$'\x1f' read -r \
   ctx_in ctx_out ctx_size ctx_pct \
   cache_read cache_write \
   agent_name cycle_mode \
+  five_h_rem five_h_reset \
+  seven_d_rem seven_d_reset \
   quota_rem_pct quota_reset_secs \
   <<< "$(jq -r '
-    ((.quota // {} | to_entries
-      | map(select(.value.disabled != true and .value.remaining_fraction != null))
-      | sort_by(.value.remaining_fraction) | .[0]) // null) as $q |
+    def q_rem:
+      if . == null then ""
+      else (((.value.remaining_fraction * 100) + 0.5) | floor
+        | if . < 0 then 0 elif . > 100 then 100 else . end | tostring)
+      end;
+    def q_reset:
+      if . == null then ""
+      elif .value.reset_in_seconds != null then (.value.reset_in_seconds | floor | tostring)
+      elif (.value.reset_time // "") != "" then
+        (try (((.value.reset_time | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) - now) | floor | tostring) catch "")
+      else ""
+      end;
+    ((.model.id // .model.display_name // "") | ascii_downcase) as $model_lc |
+    (if ($model_lc | test("claude|opus|sonnet|haiku|gpt|openai|\\bo[134]\\b")) then "3p-"
+     elif $model_lc != "" then "gemini-"
+     else "" end) as $qpref |
+    (.quota // {} | to_entries
+      | map(select(.value.disabled != true and .value.remaining_fraction != null))) as $all_q |
+    (if $qpref != "" then ($all_q | map(select(.key | ascii_downcase | startswith($qpref)))) else [] end) as $pref_q |
+    (if ($pref_q | length) > 0 then $pref_q else $all_q end) as $pool |
+    ($pool | map(select(.key | test("(^|[-_])(5h|five[_-]?h)"; "i")))
+      | sort_by(.value.remaining_fraction) | .[0] // null) as $q5 |
+    ($pool | map(select(.key | test("(^|[-_])(weekly|7d|seven[_-]?d)"; "i")))
+      | sort_by(.value.remaining_fraction) | .[0] // null) as $q7 |
+    (if $q5 == null and $q7 == null then ($pool | sort_by(.value.remaining_fraction) | .[0] // null) else null end) as $qfb |
     [
       (.workspace.current_dir // .cwd // ""),
-      (.model.display_name // ""),
+      (.model.display_name // .model.id // ""),
       (.context_window.total_input_tokens // 0 | tostring),
       (.context_window.total_output_tokens // 0 | tostring),
       (.context_window.context_window_size // 0 | tostring),
@@ -34,8 +59,12 @@ IFS=$'\x1f' read -r \
       (.context_window.current_usage.cache_creation_input_tokens // 0 | tostring),
       (.agent.name // ""),
       (.cycle_mode // ""),
-      (if $q == null then "" else ((($q.value.remaining_fraction * 100) + 0.5) | floor | tostring) end),
-      (if $q == null or $q.value.reset_in_seconds == null then "" else ($q.value.reset_in_seconds | floor | tostring) end)
+      ($q5 | q_rem),
+      ($q5 | q_reset),
+      ($q7 | q_rem),
+      ($q7 | q_reset),
+      ($qfb | q_rem),
+      ($qfb | q_reset)
     ] | join("\u001f")
   ' <<< "$input" 2>/dev/null)"
 
@@ -71,6 +100,14 @@ fg_for() {
     "$c_yellow") printf '%s' "$c_ink" ;;
     *)           printf '%s' "$c_fg0" ;;
   esac
+}
+
+osc8() { # $1=url $2=text
+  if [[ -n "$1" ]]; then
+    printf '\e]8;;%s\e\\%s\e]8;;\e\\' "$1" "$2"
+  else
+    printf '%s' "$2"
+  fi
 }
 
 # detect_os_icon: read the host distro from /run/host/etc/os-release inside a
@@ -124,17 +161,26 @@ dir_icon=$'\uf115'
 cache_icon=$'\uf0a0'
 ctx_icon=$'\uf0e4'
 clock_icon=$'\uf017'
+pr_icon=$'\uf407'
 agent_icon=$'\uf085'
 ahead_icon=$'\u21e1'
 behind_icon=$'\u21e3'
 dirty_icon=$'\u25cf'
 untracked_icon='?'
 
-usage_color() { # used %: red >=80%, yellow >=50%, else green
+usage_color() { # 5h: used %: red >=80%, yellow >=50%, else green
   local pct=$1
   if   (( pct >= 80 )); then printf '%s' "$c_red"
   elif (( pct >= 50 )); then printf '%s' "$c_yellow"
   else                       printf '%s' "$c_green"
+  fi
+}
+
+usage_color_weekly() { # 7d: red >=80%, purple >=50%, else blue (distinct hue from 5h)
+  local pct=$1
+  if   (( pct >= 80 )); then printf '%s' "$c_red"
+  elif (( pct >= 50 )); then printf '%s' "$c_purple"
+  else                       printf '%s' "$c_blue"
   fi
 }
 
@@ -186,6 +232,7 @@ for i in "${!parts[@]}"; do
   fi
 done
 [[ "$disp" == /* ]] || dir_display="${dir_display#/}"
+[[ -z "$dir_display" ]] && dir_display="/"
 
 # --- vcs: branch, ahead/behind and per-class change counts ---
 vcs_branch="" vcs_status="" vcs_bg=$c_aqua
@@ -211,13 +258,50 @@ if [[ -n "$vcs_raw" ]]; then
   (( vcs_behind > 0 ))    && vcs_status+=" ${behind_icon}${vcs_behind}"
 fi
 
+# --- clock: one `date` call feeds both the epoch (for cache TTL) and the
+#     display time ---
+read -r now time_str <<< "$(date +'%s %H:%M:%S')"
+
+# --- pr: colour by review state; cached 90s in $TMPDIR to avoid hitting gh on
+#     every status update, with a 3s timeout under agy's 5s runner limit ---
+pr_number="" pr_url="" pr_state=""
+pr_cache="${TMPDIR:-/tmp}/.agy-statusline-pr-$(id -u)"
+if [[ -n "$vcs_branch" ]] && command -v gh >/dev/null 2>&1; then
+  pr_key="$cwd@$vcs_branch"
+  pr_line=""
+  if [[ -r "$pr_cache" ]]; then
+    pr_mtime=$(stat -c %Y "$pr_cache" 2>/dev/null || echo 0)
+    (( now - pr_mtime < 90 )) && pr_line=$(grep -m1 -F "$pr_key"$'\x1f' "$pr_cache" 2>/dev/null)
+  fi
+  if [[ -z "$pr_line" ]]; then
+    pr_json=$(cd "$cwd" && timeout 3 gh pr view --json number,url,reviewDecision 2>/dev/null)
+    if [[ -n "$pr_json" ]]; then
+      pr_line="$pr_key"$'\x1f'$(jq -r '[(.number|tostring), .url,
+        (.reviewDecision // "" | ascii_downcase)] | join("\u001f")' <<< "$pr_json")
+    else
+      pr_line="$pr_key"$'\x1f\x1f\x1f'
+    fi
+    pr_tmp="${pr_cache}.$$"
+    printf '%s\n' "$pr_line" > "$pr_tmp" 2>/dev/null \
+      && mv -f "$pr_tmp" "$pr_cache" 2>/dev/null \
+      || rm -f "$pr_tmp" 2>/dev/null || true
+  fi
+  IFS=$'\x1f' read -r _ pr_number pr_url pr_state <<< "$pr_line"
+fi
+
+pr_bg=$c_bg3
+case "${pr_state:-}" in
+  approved)                pr_bg=$c_green ;;
+  changes_requested)       pr_bg=$c_red ;;
+  review_required|pending) pr_bg=$c_yellow ;;
+  *)                       pr_bg=$c_bg3 ;;
+esac
+
 # --- context: user@host (ssh or root only) ---
 context=""
 if [[ -n "${SSH_CONNECTION:-}" || "$EUID" -eq 0 ]]; then
   context="$(whoami)@$(hostname -s)"
 fi
-
-time_str="$(date +'%H:%M:%S')"
 
 # ---- assemble left side ----
 line="${reset}$(fg "$c_orange")${cap_l}$(bg "$c_orange")$(fg "$c_fg0") ${os_icon} "
@@ -226,6 +310,10 @@ last_bg=$c_yellow
 if [[ -n "$vcs_branch" ]]; then
   line+="$(bg "$vcs_bg")$(fg "$last_bg")${sep}$(fg "$(fg_for "$vcs_bg")") ${branch_icon} ${vcs_branch}${vcs_status} "
   last_bg=$vcs_bg
+fi
+if [[ -n "$pr_number" ]]; then
+  line+="$(bg "$pr_bg")$(fg "$last_bg")${sep}$(fg "$(fg_for "$pr_bg")") $(osc8 "$pr_url" "${pr_icon} #${pr_number}") "
+  last_bg=$pr_bg
 fi
 line+="${reset}$(fg "$last_bg")${cap_r}${reset}"
 
@@ -261,10 +349,26 @@ if (( cache_total > 0 )); then
   add_seg "$c_yellow" "${cache_icon} ${cache_pct}% ↓$(fmt_num "$cache_read") ↑$(fmt_num "$cache_write")"
 fi
 
-if [[ -n "$quota_rem_pct" ]]; then
+if [[ -n "$five_h_rem" ]]; then
+  five_h_used=$((100 - five_h_rem))
+  five_h_label="5h ${five_h_rem}%"
+  if [[ "$five_h_reset" =~ ^-?[0-9]+$ ]] && (( five_h_reset > 0 )); then
+    five_h_label+=" ${clock_icon}$(fmt_countdown "$five_h_reset")"
+  fi
+  add_seg "$(usage_color "$five_h_used")" "$five_h_label"
+fi
+if [[ -n "$seven_d_rem" ]]; then
+  seven_d_used=$((100 - seven_d_rem))
+  seven_d_label="7d ${seven_d_rem}%"
+  if [[ "$seven_d_reset" =~ ^-?[0-9]+$ ]] && (( seven_d_reset > 0 )); then
+    seven_d_label+=" ${clock_icon}$(fmt_countdown "$seven_d_reset")"
+  fi
+  add_seg "$(usage_color_weekly "$seven_d_used")" "$seven_d_label"
+fi
+if [[ -z "$five_h_rem" && -z "$seven_d_rem" && -n "$quota_rem_pct" ]]; then
   quota_used=$((100 - quota_rem_pct))
   quota_label="quota ${quota_rem_pct}%"
-  if [[ -n "$quota_reset_secs" ]]; then
+  if [[ "$quota_reset_secs" =~ ^-?[0-9]+$ ]] && (( quota_reset_secs > 0 )); then
     quota_label+=" ${clock_icon}$(fmt_countdown "$quota_reset_secs")"
   fi
   add_seg "$(usage_color "$quota_used")" "$quota_label"
