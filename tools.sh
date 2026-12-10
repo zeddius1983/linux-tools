@@ -97,6 +97,10 @@ if ! is_hostonly_installer "$app"; then
 elif [[ "$command_" != setup && "$command_" != rm ]]; then
     echo "Error: '$app' is a host-only installer and does not use a container; '$command_' does not apply." >&2
     exit 1
+elif [[ -f /run/.containerenv || -f /.dockerenv ]]; then
+    echo "Error: '$app' installs directly onto the host and cannot run from inside a container." >&2
+    echo "       Run on the host, or via: distrobox-host-exec tools $command_ $app" >&2
+    exit 1
 fi
 
 # Answers to the app's wizard pages come from exactly one place: the
