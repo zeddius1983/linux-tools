@@ -45,9 +45,6 @@ func (i iconSet) category(name string) string {
 // image renders the IMAGE column for an app.
 func (i iconSet) image(a App) (string, lipgloss.Style) {
 	if a.HostOnly {
-		// Host-only apps have no image and no box. Left blank rather than
-		// marked: the platform glyph beside the name already says why, and a
-		// marker here reads as a value when there is none.
 		return "", styDesc
 	}
 	if a.HasImage {

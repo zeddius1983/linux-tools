@@ -304,11 +304,11 @@ most terminals. `--no-mouse` gives that back.
 ## Info panel
 
 Takes half the terminal width. The only thing that overrides that is the
-table's own 30-column minimum (`minTableWidth` in `main.go`), which bites below
-about 66 columns — the panel gives width back rather than let the table header
+table's own 38-column minimum (`minTableWidth` in `main.go`), which bites below
+about 79 columns — the panel gives width back rather than let the table header
 wrap.
 
-Below 73 columns (`minTableWidth + dividerWidth + minPanelWidth`) the panel is
+Below 81 columns (`minTableWidth + dividerWidth + minPanelWidth`) the panel is
 dropped entirely and the table spans the full width. A README wrapped into 30-odd
 columns is a stack of fragments, and the space is worth more as table; the
 footer stops offering `PgDn`/`PgUp` when there is nothing to scroll.
@@ -381,18 +381,21 @@ at most ten versions, so an install more than ten behind shows the ten newest.
 
 ## State columns
 
-IMAGE and BOX are glyph-only — two states and three respectively, few enough
-that a word adds nothing:
+`VER.` shows the installed release (or `installed → latest` when an update is
+out). `IMAGE` and `BOX` use glyphs for containerised apps and a `host` badge for
+host-only ones:
 
-| Column | Glyph | Meaning |
+| Column | Value | Meaning |
 |---|---|---|
+| VER. | `1.2.0` | installed release (from the install record) |
+| VER. | `1.2.0 → 1.3.0` | installed release, with a newer release available |
 | IMAGE | `✓` | image built |
 | IMAGE | `↑` | image built, and its release picker offers a newer version |
 | IMAGE | `✗` | not built |
 | BOX | `●` | box exists and is running |
 | BOX | `○` | box exists, stopped |
 | BOX | `✗` | no box |
-| either | *(blank)* | host-only app — it has neither |
+| IMAGE / BOX | `ₕₒₛₜ` | host-only app — installs to the host, no image or box (`--ascii`: `(host)`) |
 
 `?` shows this legend in the app. Every value is one cell, so the glyphs align
 down the column by construction; the footer names the image reference in full

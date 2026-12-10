@@ -947,3 +947,56 @@ func TestReloadClampsCategoryIndex(t *testing.T) {
 		t.Fatalf("visible = %+v, want empty", v)
 	}
 }
+
+func TestTableHostBadgeAndVersionColumn(t *testing.T) {
+	apps := []App{
+		{Name: "shell-toolbox", Description: "Shell Toolbox", Category: "Shell", HostOnly: true},
+		{Name: "codex-cli", Description: "Codex CLI", Category: "Shell", HasImage: true, HasBox: true,
+			Record: &InstallRecord{Release: "2.4.12"}},
+		{Name: "comfyui", Description: "ComfyUI", Category: "Shell", HasImage: true,
+			Record: &InstallRecord{Release: "master"}},
+	}
+
+	for _, tc := range []struct {
+		nerd      bool
+		wantBadge string
+	}{
+		{nerd: false, wantBadge: "(host)"},
+		{nerd: true, wantBadge: "\ue0b6\u2095\u2092\u209b\u209c\ue0b4"},
+	} {
+		m := newModel(apps, t.TempDir(), "tools", tc.nerd)
+		m.w, m.h = 120, 24
+		m.updates["codex-cli"] = appUpdate{State: updAvailable, Installed: "2.4.12", Latest: "2.5.0"}
+		m.updates["comfyui"] = appUpdate{State: updBranch, Installed: "master"}
+
+		view := ansi.Strip(m.tableView(m.tableWidth()))
+		if !strings.Contains(view, "VER.") {
+			t.Fatalf("nerd=%v: missing VER. header:\n%s", tc.nerd, view)
+		}
+		if !strings.Contains(view, "2.4.12 → 2.5.0") {
+			t.Errorf("nerd=%v: missing upgrade string in VER. column:\n%s", tc.nerd, view)
+		}
+		if !strings.Contains(view, "master") {
+			t.Errorf("nerd=%v: missing branch release in VER. column:\n%s", tc.nerd, view)
+		}
+
+		var hostLine string
+		for _, l := range strings.Split(view, "\n") {
+			if strings.Contains(l, "Shell Toolbox") {
+				hostLine = l
+				break
+			}
+		}
+		if strings.Count(hostLine, tc.wantBadge) != 2 {
+			t.Errorf("nerd=%v: expected %q badge in both IMAGE and BOX columns, got %q", tc.nerd, tc.wantBadge, hostLine)
+		}
+
+		// Even with a long upgrade string, narrow tables must not exceed their width.
+		narrow := ansi.Strip(m.tableView(minTableWidth))
+		for _, l := range strings.Split(narrow, "\n") {
+			if w := ansi.StringWidth(l); w > minTableWidth {
+				t.Errorf("nerd=%v: narrow table line %d cells wide (> %d): %q", tc.nerd, w, minTableWidth, l)
+			}
+		}
+	}
+}
