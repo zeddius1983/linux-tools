@@ -111,11 +111,14 @@ def probe(port: int):
     for m in items:
         if not isinstance(m, dict) or not m.get("id"):
             continue
+        # Prefer runtime-configured context (vLLM max_model_len, LM Studio
+        # context_length, llama-server /props n_ctx) over training context
+        # (meta.n_ctx_train), which can exceed the server's actual limit.
         ctx = (
             m.get("max_model_len")
             or m.get("context_length")
-            or (m.get("meta") or {}).get("n_ctx_train")
             or props_ctx
+            or (m.get("meta") or {}).get("n_ctx_train")
         )
         models.append({"id": m["id"], "context": int(ctx) if isinstance(ctx, (int, float)) and ctx > 0 else None})
     if not models:
@@ -175,7 +178,7 @@ if not isinstance(items, list) or not items:
     sys.exit(1)
 
 m = items[0]
-ctx = m.get("max_model_len") or m.get("context_length") or (m.get("meta") or {}).get("n_ctx_train")
+ctx = m.get("max_model_len") or m.get("context_length")
 if not ctx:
     try:
         props = fetch(f"{root}/props", timeout=0.8)
@@ -184,6 +187,8 @@ if not ctx:
             ctx = dgs.get("n_ctx") or props.get("n_ctx")
     except Exception:
         pass
+if not ctx:
+    ctx = (m.get("meta") or {}).get("n_ctx_train")
 
 print(json.dumps({"id": m["id"], "context": int(ctx) if isinstance(ctx, (int, float)) and ctx > 0 else None}))
 PY

@@ -24,8 +24,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     tmux \
     && rm -rf /var/lib/apt/lists/*
 
-# Standalone Docker Compose V2 binary so `podman compose` works inside the box
-# against the host's podman.socket (without requiring docker-compose on the host).
+# Docker CLI (client only, no daemon) so `-e docker` works out of the box on
+# Docker-backed hosts with /var/run/docker.sock, alongside the Compose V2 plugin
+# installed below in /usr/libexec/docker/cli-plugins/docker-compose.
+RUN install -m 0755 -d /etc/apt/keyrings \
+    && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
+    && chmod a+r /etc/apt/keyrings/docker.asc \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable" \
+       > /etc/apt/sources.list.d/docker.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends docker-ce-cli \
+    && rm -rf /var/lib/apt/lists/*
+
+# Standalone Docker Compose V2 binary so both `podman compose` (on Podman hosts)
+# and `docker compose` (on Docker hosts) work inside the box without requiring
+# Compose to be installed on the host.
 RUN arch="$(dpkg --print-architecture)" \
     && case "$arch" in \
          amd64) compose_arch=x86_64 ;; \
@@ -37,7 +50,8 @@ RUN arch="$(dpkg --print-architecture)" \
        -o /usr/libexec/docker/cli-plugins/docker-compose \
     && chmod +x /usr/libexec/docker/cli-plugins/docker-compose \
     && ln -sf /usr/libexec/docker/cli-plugins/docker-compose /usr/bin/docker-compose \
-    && /usr/bin/docker-compose version
+    && /usr/bin/docker-compose version \
+    && docker compose version
 
 # Install uv for fast, reproducible Python package installation.
 RUN curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh
