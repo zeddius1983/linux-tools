@@ -10,6 +10,7 @@ CONFIG="$CODEX_DIR/config.toml"
 # Records the item list we wrote, and doubles as the wizard's detect path
 # (wizard detection is file-existence only — it cannot inspect a TOML key).
 MARKER="$CODEX_DIR/.homelab-statusline"
+LEGACY_MARKER="$CODEX_DIR/.linux-tools-statusline"
 
 # tmux status line: bundled sources and where they land in the shared home.
 TMUX_SL_SRC="/usr/share/codex-cli/codex-statusline.sh"
@@ -46,6 +47,15 @@ has_tool() { [[ " $TOOLS " == *" $1 "* ]]; }
 step() { printf '\n==> %s\n' "$*"; }
 
 mkdir -p "$CODEX_DIR"
+
+# Migrate the pre-rename ownership marker so detection and toggle-off keep working.
+if [[ -f "$LEGACY_MARKER" ]]; then
+    if [[ ! -f "$MARKER" ]]; then
+        mv -f "$LEGACY_MARKER" "$MARKER"
+    else
+        rm -f "$LEGACY_MARKER"
+    fi
+fi
 
 # Edit config.toml with tomlkit, which round-trips comments, key order and
 # formatting — this is a file the user owns and hand-edits.

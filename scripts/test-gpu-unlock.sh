@@ -182,5 +182,90 @@ make_host "$work/umask-host"
 
 bash -c 'set -eu; KERNELVERSION=test; MODULES=(ext4 gpu_unlock nvidia nvidia_modeset); FILES=(); source "$1"; [[ "${MODULES[*]}" == "ext4 gpu_unlock nvidia nvidia_modeset" ]]; [[ "${FILES[*]}" == /etc/modprobe.d/zz-homelab-gpu-unlock.conf ]]' _ "$app/boot/mkinitcpio.conf"
 GPU_UNLOCK_TEST_NO_MODULE=yes bash -c 'set -eu; kernel=test; source "$1"; if check; then exit 1; fi' _ "$app/boot/dracut/module-setup.sh"
+
+# Legacy pre-rename (linux-tools) host state must remain manageable across
+# status, preflight, off, install, and uninstall, migrating cleanly to homelab.
+make_legacy_host() {
+    local dir="$1" backend="$2"
+    make_host "$dir"
+    mkdir -p "$dir/var/lib/linux-tools/gpu-unlock/kernels" \
+        "$dir/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/linux-tools-gpu-unlock" \
+        "$dir/usr/lib/firmware/gpu-unlock/610.43.03" \
+        "$dir/usr/share/licenses/gpu-unlock" \
+        "$dir/usr/share/licenses/gpu-unlock-firmware" \
+        "$dir/etc/modprobe.d"
+    printf '6081407b312aa3139a2bed62bdda354f4ffddc1d\n' > "$dir/var/lib/linux-tools/gpu-unlock/kernels/$GPU_UNLOCK_TEST_KVER"
+    printf '%s\n' "$backend" > "$dir/var/lib/linux-tools/gpu-unlock/initramfs-tool"
+    printf 'options gpu_unlock targets=all\n' > "$dir/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf"
+    touch "$dir/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/linux-tools-gpu-unlock/gpu_unlock.ko" \
+        "$dir/usr/lib/firmware/gpu-unlock/610.43.03/test.bin" \
+        "$dir/usr/share/licenses/gpu-unlock/LICENSE" \
+        "$dir/usr/share/licenses/gpu-unlock-firmware/NOTICE"
+    case "$backend" in
+        mkinitcpio)
+            mkdir -p "$dir/etc/mkinitcpio.conf.d"
+            sed 's|zz-homelab-gpu-unlock\.conf|zz-linux-tools-gpu-unlock.conf|g' \
+                "$app/boot/mkinitcpio.conf" > "$dir/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf"
+            ;;
+        update-initramfs)
+            mkdir -p "$dir/etc/initramfs-tools/hooks" "$dir/etc/initramfs-tools/scripts/init-top"
+            sed 's|zz-homelab-gpu-unlock\.conf|zz-linux-tools-gpu-unlock.conf|g' \
+                "$app/boot/initramfs-hook" > "$dir/etc/initramfs-tools/hooks/linux-tools-gpu-unlock"
+            cp "$app/boot/initramfs-load" "$dir/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock"
+            chmod 755 "$dir/etc/initramfs-tools/hooks/linux-tools-gpu-unlock" \
+                "$dir/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock"
+            ;;
+        dracut)
+            mkdir -p "$dir/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock"
+            sed 's|zz-homelab-gpu-unlock\.conf|zz-linux-tools-gpu-unlock.conf|g' \
+                "$app/boot/dracut/module-setup.sh" > "$dir/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/module-setup.sh"
+            cp "$app/boot/dracut/load.sh" "$dir/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/load.sh"
+            chmod 755 "$dir/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/"*.sh
+            ;;
+    esac
+}
+
+# 1. Legacy mkinitcpio host: status/preflight read legacy state; off migrates it.
+make_legacy_host "$work/legacy-off" mkinitcpio
+GPU_UNLOCK_TEST_ROOT_PATH="$work/legacy-off" run_host status_host > "$work/output"
+grep -qx 'Next-boot request: all' "$work/output" || fail 'status missed legacy next-boot request'
+grep -qx 'Initramfs backend: mkinitcpio' "$work/output" || fail 'status missed legacy backend'
+grep -qx "  $GPU_UNLOCK_TEST_KVER" "$work/output" || fail 'status missed legacy kernel'
+[[ "$(GPU_UNLOCK_TEST_ROOT_PATH="$work/legacy-off" run_host select_initramfs_tool auto)" == mkinitcpio ]] || fail 'preflight missed legacy backend'
+: > "$GPU_UNLOCK_TEST_LOG"
+GPU_UNLOCK_TEST_ROOT_PATH="$work/legacy-off" run_host set_targets '' > "$work/output"
+grep -qx 'options gpu_unlock targets=' "$work/legacy-off/etc/modprobe.d/zz-homelab-gpu-unlock.conf" || fail 'legacy off did not write new config'
+[[ ! -e "$work/legacy-off/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf" ]] || fail 'legacy config remained after off'
+[[ ! -e "$work/legacy-off/var/lib/linux-tools/gpu-unlock" ]] || fail 'legacy state remained after off'
+[[ ! -e "$work/legacy-off/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf" ]] || fail 'legacy mkinitcpio hook remained after off'
+grep -Fq '/etc/modprobe.d/zz-homelab-gpu-unlock.conf' "$work/legacy-off/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf" || fail 'migrated mkinitcpio hook still referenced old config'
+[[ -f "$work/legacy-off/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/homelab-gpu-unlock/gpu_unlock.ko" ]] || fail 'legacy module was not migrated'
+[[ ! -e "$work/legacy-off/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/linux-tools-gpu-unlock" ]] || fail 'legacy module dir remained after off'
+expect_line "depmod $GPU_UNLOCK_TEST_KVER"
+expect_line 'mkinitcpio -P'
+
+# 2. Legacy dracut host: uninstall recognizes and removes everything cleanly.
+make_legacy_host "$work/legacy-uninstall" dracut
+: > "$GPU_UNLOCK_TEST_LOG"
+GPU_UNLOCK_TEST_ROOT_PATH="$work/legacy-uninstall" run_host uninstall_host auto > "$work/output"
+[[ ! -e "$work/legacy-uninstall/var/lib/linux-tools/gpu-unlock" && ! -e "$work/legacy-uninstall/var/lib/homelab/gpu-unlock" ]] || fail 'legacy uninstall left state'
+[[ ! -e "$work/legacy-uninstall/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf" && ! -e "$work/legacy-uninstall/etc/modprobe.d/zz-homelab-gpu-unlock.conf" ]] || fail 'legacy uninstall left config'
+[[ ! -e "$work/legacy-uninstall/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock" && ! -e "$work/legacy-uninstall/usr/lib/dracut/modules.d/01homelab-gpu-unlock" ]] || fail 'legacy uninstall left dracut module'
+[[ ! -e "$work/legacy-uninstall/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/linux-tools-gpu-unlock" && ! -e "$work/legacy-uninstall/lib/modules/$GPU_UNLOCK_TEST_KVER/updates/homelab-gpu-unlock" ]] || fail 'legacy uninstall left module'
+[[ ! -d "$work/legacy-uninstall/usr/lib/firmware/gpu-unlock" ]] || fail 'legacy uninstall left firmware'
+expect_line "dracut --force --kver $GPU_UNLOCK_TEST_KVER"
+
+# 3. Legacy update-initramfs host: install recognizes firmware ownership and preserves targets.
+make_legacy_host "$work/legacy-install" update-initramfs
+: > "$GPU_UNLOCK_TEST_LOG"
+GPU_UNLOCK_TEST_ROOT_PATH="$work/legacy-install" run_host install_host "$GPU_UNLOCK_TEST_KVER" "$staging" auto > "$work/output"
+grep -qx 'options gpu_unlock targets=all' "$work/legacy-install/etc/modprobe.d/zz-homelab-gpu-unlock.conf" || fail 'legacy install did not preserve existing targets'
+[[ ! -e "$work/legacy-install/var/lib/linux-tools/gpu-unlock" ]] || fail 'legacy state remained after install'
+[[ ! -e "$work/legacy-install/etc/initramfs-tools/hooks/linux-tools-gpu-unlock" ]] || fail 'legacy initramfs hook remained after install'
+[[ ! -e "$work/legacy-install/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock" ]] || fail 'legacy initramfs init-top remained after install'
+[[ -x "$work/legacy-install/etc/initramfs-tools/hooks/homelab-gpu-unlock" ]] || fail 'new initramfs hook missing after install'
+[[ -x "$work/legacy-install/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock" ]] || fail 'new initramfs init-top missing after install'
+expect_line "update-initramfs -u -k $GPU_UNLOCK_TEST_KVER"
+
 bash "$app/gpu_unlock" help > "$work/output"
 echo 'gpu-unlock ownership/bootstrap/backend/controller tests passed'
