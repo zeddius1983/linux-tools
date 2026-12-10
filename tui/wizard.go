@@ -224,12 +224,6 @@ func parsePage(path string) (Page, error) {
 	return p, nil
 }
 
-// Installed reports whether a .packages item is already present on disk.
-//
-// A bare detect entry is checked as ~/.local/bin/<name>; a "~/" prefix expands
-// to $HOME. Any match wins. When a detect field exists it is the sole
-// authority and DefaultOn is ignored, so uninstalled tools always start
-// unchecked.
 // HasSource reports whether a .buildarg page knows where to get its items.
 func (p Page) HasSource() bool {
 	return p.ArgName != "" && (p.ItemsCmd != "" || p.ReleasesRepo != "")
@@ -245,6 +239,12 @@ func atoiOr(s string, fallback int) int {
 	return n
 }
 
+// Installed reports whether a .packages item is already present on disk.
+//
+// A bare detect entry is checked as ~/.local/bin/<name>; a "~/" prefix expands
+// to $HOME. Any match wins. When a detect field exists it is the sole
+// authority and DefaultOn is ignored, so uninstalled tools always start
+// unchecked.
 func (i Item) Installed(home string) bool {
 	for _, d := range i.Detect {
 		var path string

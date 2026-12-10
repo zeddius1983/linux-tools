@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -43,15 +42,11 @@ type appUpdateCache struct {
 }
 
 func appUpdateCachePath(app string) string {
-	base := os.Getenv("XDG_CACHE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		base = filepath.Join(home, ".cache")
+	p, err := cachePath("updates", app+".json")
+	if err != nil {
+		return ""
 	}
-	return filepath.Join(base, "homelab", "updates", app+".json")
+	return p
 }
 
 func readAppUpdateCache(app, release string) (appUpdate, bool) {
@@ -79,12 +74,7 @@ func writeAppUpdateCache(app, release string, u appUpdate) {
 	if err != nil {
 		return
 	}
-	if os.MkdirAll(filepath.Dir(path), 0o755) == nil {
-		tmp := path + ".tmp"
-		if os.WriteFile(tmp, b, 0o644) == nil {
-			os.Rename(tmp, path)
-		}
-	}
+	writeCacheFile(path, b)
 }
 
 // releasePages is an app's .buildarg pages that list versions.
@@ -166,17 +156,19 @@ func resolveAppUpdate(a App, force bool) appUpdate {
 		if u.Current != nil {
 			want = append(want, *u.Current)
 		}
-		items := make([]Item, len(want))
-		for i, r := range want {
-			items[i] = Item{Name: r.Name}
-		}
-		attachNotes(ctx, pages[pi].Page, items)
-		for i := range u.Newer {
-			u.Newer[i] = toReleaseItem(items[i])
-		}
-		if u.Current != nil {
-			c := toReleaseItem(items[len(items)-1])
-			u.Current = &c
+		if len(want) > 0 {
+			items := make([]Item, len(want))
+			for i, r := range want {
+				items[i] = Item{Name: r.Name}
+			}
+			attachNotes(ctx, pages[pi].Page, items)
+			for i := range u.Newer {
+				u.Newer[i] = toReleaseItem(items[i])
+			}
+			if u.Current != nil {
+				c := toReleaseItem(items[len(items)-1])
+				u.Current = &c
+			}
 		}
 	}
 	writeAppUpdateCache(a.Name, release, u)

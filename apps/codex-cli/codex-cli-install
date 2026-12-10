@@ -113,6 +113,7 @@ except Exception:
 PY
 }
 
+removed_builtin=0
 if has_tool statusline; then
     step "Configuring Codex status line"
     ts="$(date +%Y%m%d-%H%M%S)"
@@ -149,6 +150,7 @@ else
             echo "   current: $existing"
         fi
         rm -f "$MARKER"
+        removed_builtin=1
     fi
 fi
 
@@ -182,10 +184,11 @@ if has_tool tmux-statusline; then
     # Codex's own bar would stack underneath the tmux one, so turn it off. Only
     # touch it when it is ours to touch: a list the user chose is left alone and
     # they are told why they may end up with two bars.
-    if has_tool statusline; then
+    removed_builtin=0
+if has_tool statusline; then
         echo "   note: the built-in bar is also enabled; you will see two bars"
         echo "         under codex-tmux. Untick 'statusline' to use only this one."
-    elif [[ -f "$MARKER" ]]; then
+    elif (( removed_builtin )); then
         echo "   (built-in bar already removed above)"
     else
         cur="$(current_items)"

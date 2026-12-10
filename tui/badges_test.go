@@ -1,9 +1,10 @@
 package main
 
 import (
-	"charm.land/lipgloss/v2"
 	"strings"
 	"testing"
+
+	"charm.land/lipgloss/v2"
 )
 
 const shields = "https://img.shields.io/badge"
@@ -71,7 +72,7 @@ func TestExtractBadgesNoBadgeRow(t *testing.T) {
 }
 
 // An unrelated HTML paragraph (a <details> block, a centred image) must not be
-// mistaken for the badge row.
+// mistaken for the badge row, even when it appears before the shields.io row.
 func TestExtractBadgesIgnoresNonShieldsHTML(t *testing.T) {
 	md := "# app\n\n<p>\n  <img alt=\"diagram\" src=\"docs/diagram.png\">\n</p>\n"
 	src, badges := extractBadges(md)
@@ -80,6 +81,16 @@ func TestExtractBadgesIgnoresNonShieldsHTML(t *testing.T) {
 	}
 	if src != md {
 		t.Errorf("non-shields HTML was rewritten:\n%q", src)
+	}
+
+	withLater := "# app\n\n<p>\n  <img alt=\"logo\" src=\"docs/logo.png\">\n</p>\n\n" +
+		"<p>\n  <img alt=\"Ubuntu: tested\" src=\"" + shields + "/-tested-brightgreen?logo=ubuntu\">\n</p>\n"
+	src, badges = extractBadges(withLater)
+	if len(badges) != 1 || badges[0].label != "Ubuntu" {
+		t.Fatalf("got badges=%+v, want Ubuntu badge from second <p>", badges)
+	}
+	if !strings.Contains(src, "docs/logo.png") || !strings.Contains(src, badgePlaceholder) {
+		t.Errorf("unexpected extracted markdown:\n%s", src)
 	}
 }
 
@@ -146,7 +157,7 @@ func TestRenderBadgesGlyphAndAsciiFallback(t *testing.T) {
 	if strings.Contains(nerd, "Ubuntu") {
 		t.Errorf("nerd row still spells the distro out: %q", nerd)
 	}
-	if !strings.Contains(nerd, "") {
+	if !strings.Contains(nerd, "\uf31b") {
 		t.Errorf("nerd row missing the Ubuntu glyph: %q", nerd)
 	}
 
@@ -154,7 +165,7 @@ func TestRenderBadgesGlyphAndAsciiFallback(t *testing.T) {
 	if !strings.Contains(ascii, "Ubuntu") {
 		t.Errorf("--ascii row lost the distro name: %q", ascii)
 	}
-	if strings.Contains(ascii, "") {
+	if strings.Contains(ascii, "\uf31b") {
 		t.Errorf("--ascii row emitted a Nerd Font glyph: %q", ascii)
 	}
 }
@@ -164,7 +175,7 @@ func TestRenderBadgesGlyphAndAsciiFallback(t *testing.T) {
 // blank.
 func TestDistroGlyphFallbacks(t *testing.T) {
 	nerd := newIconSet(true)
-	if got := nerd.distro("CachyOS"); got != "" {
+	if got := nerd.distro("CachyOS"); got != "\uf303" {
 		t.Errorf("CachyOS glyph = %q, want the Arch glyph", got)
 	}
 	if got := nerd.distro("Slackware"); got != "Slackware" {

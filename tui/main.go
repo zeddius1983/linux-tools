@@ -16,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func main() {
@@ -109,7 +110,6 @@ var (
 	styTabOff   = lipgloss.NewStyle().Foreground(colDim).Padding(0, 1)
 	styHeader   = lipgloss.NewStyle().Bold(true).Foreground(colDim)
 	styRow      = lipgloss.NewStyle().Foreground(colFg)
-	styRowSel   = lipgloss.NewStyle().Foreground(colAccent).Background(colSelBg).Bold(true)
 	styBorder   = lipgloss.NewStyle().Foreground(colBorder)
 	styKey      = lipgloss.NewStyle().Bold(true).Foreground(colAccent)
 	styDesc     = lipgloss.NewStyle().Foreground(colDim)
@@ -129,7 +129,7 @@ var (
 // --- model -------------------------------------------------------------------
 
 type action struct {
-	key, name, desc string
+	key, name string
 	// wizard marks actions that wizard pages can declare themselves applicable
 	// to. It mirrors homelab.sh: setup asks and applies, while build and create
 	// only consume what a state file already holds.
@@ -141,11 +141,11 @@ type action struct {
 }
 
 var actions = []action{
-	{key: "s", name: "setup", desc: "Install (removes existing box+image first)", wizard: true, confirm: true},
-	{key: "b", name: "build", desc: "Build image only", wizard: true},
-	{key: "c", name: "create", desc: "Create box from image", wizard: true},
-	{key: "e", name: "export", desc: "Re-export to host"},
-	{key: "r", name: "rm", desc: "Remove box (image kept)"},
+	{key: "s", name: "setup", wizard: true, confirm: true},
+	{key: "b", name: "build", wizard: true},
+	{key: "c", name: "create", wizard: true},
+	{key: "e", name: "export"},
+	{key: "r", name: "rm"},
 }
 
 // actionNamed looks up an action by name, for the keys that are bound to one
@@ -204,13 +204,14 @@ type model struct {
 const wheelNotch = 60 * time.Millisecond
 
 func newModel(apps []App, appsDir, homelabBin string, useNerdFonts bool) *model {
+	icons := newIconSet(useNerdFonts)
 	return &model{
 		apps:       apps,
 		cats:       Categories(apps),
 		appsDir:    appsDir,
 		homelabBin: homelabBin,
-		info:       newInfoPanel(appsDir, newIconSet(useNerdFonts)),
-		icons:      newIconSet(useNerdFonts),
+		info:       newInfoPanel(appsDir, icons),
+		icons:      icons,
 		w:          100,
 		h:          30,
 		updates:    map[string]appUpdate{},
@@ -314,21 +315,26 @@ func (m *model) countIn(cat string) int {
 	return n
 }
 
-type reloadMsg struct{}
 type actionDoneMsg struct {
 	action, app string
 	err         error
+}
+
+func (m *model) setApps(apps []App) {
+	m.apps = apps
+	m.cats = Categories(apps)
+	m.catIdx = min(m.catIdx, max(len(m.cats)-1, 0))
+	m.clampRow()
 }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// An open wizard owns the screen and every key until it is confirmed or
 	// cancelled. Only results that describe the dashboard rather than the
 	// wizard bypass it: the action result, which arrives after it has closed,
-	// and an update check that finishes while it is open (dropped, it would
-	// leave the app at "checking…" until the next refresh).
+	// and background update checks / browser launches.
 	if m.wiz != nil {
 		switch msg.(type) {
-		case actionDoneMsg, appUpdateMsg, browserOpenMsg:
+		case actionDoneMsg, appUpdateMsg, browserOpenMsg, updateMsg:
 		default:
 			return m.wizardUpdate(msg)
 		}
@@ -370,8 +376,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// a new install record, which the checks pick up (the cache is keyed
 		// by the installed release).
 		if apps, err := LoadApps(m.appsDir); err == nil {
-			m.apps = apps
-			m.cats = Categories(apps)
+			m.setApps(apps)
 			return m, m.checkApps(false)
 		}
 		return m, nil
@@ -398,6 +403,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // the app list on the left. Anchoring it to the pointer is what makes it feel
 // like two panes rather than one screen with a scrollbar somewhere.
 func (m *model) onWheel(msg tea.MouseWheelMsg) (tea.Model, tea.Cmd) {
+	if m.showHelp {
+		return m, nil
+	}
 	up := msg.Button == tea.MouseWheelUp
 	if !up && msg.Button != tea.MouseWheelDown {
 		return m, nil // horizontal wheel: nothing to scroll sideways
@@ -447,21 +455,33 @@ func (m *model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 
 	// Filter entry swallows most keys.
 	if m.filtering {
+		before := m.filter
 		switch k {
-		case "enter", "esc":
+		case "enter":
 			m.filtering = false
+		case "esc":
+			m.filtering = false
+			m.filter = ""
 		case "backspace":
 			if m.filter != "" {
-				m.filter = m.filter[:len(m.filter)-1]
+				r := []rune(m.filter)
+				m.filter = string(r[:len(r)-1])
 			}
 		case "ctrl+c":
 			return m, tea.Quit
+		case "space":
+			m.filter += " "
 		default:
-			if len(k) == 1 {
+			if msg.Text != "" {
+				m.filter += msg.Text
+			} else if len([]rune(k)) == 1 {
 				m.filter += k
 			}
 		}
 		m.clampRow()
+		if m.filter != before {
+			m.info.resetScroll()
+		}
 		return m, nil
 	}
 
@@ -512,8 +532,7 @@ func (m *model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.info.resetScroll()
 	case "R":
 		if apps, err := LoadApps(m.appsDir); err == nil {
-			m.apps = apps
-			m.cats = Categories(apps)
+			m.setApps(apps)
 			m.status, m.statusErr = "reloaded, checking for updates", false
 			return m, m.checkApps(true)
 		}
@@ -617,7 +636,7 @@ func (m *model) View() tea.View {
 		// Too narrow for both: the table gets everything.
 		b.WriteString(m.tableView(tableW))
 		b.WriteString("\n")
-		b.WriteString(styBorder.Render(strings.Repeat("─", m.w)))
+		b.WriteString(styBorder.Render(strings.Repeat("─", max(m.w, 0))))
 		b.WriteString("\n")
 		b.WriteString(m.footerView())
 		return altView(b.String())
@@ -625,35 +644,37 @@ func (m *model) View() tea.View {
 
 	// Table on the left, README info panel on the right.
 	infoW := m.infoWidth()
-	// The divider must be built as a column of its own. JoinHorizontal pads a
-	// single-line element with blanks on every following line rather than
-	// repeating it, so " │ " on its own drew the separator only on row one.
-	// Its height is taken from the taller of the two panes, since the table
-	// gains an extra line when it shows a "n-m of N" counter.
 	table, info := m.tableView(tableW), m.infoView(infoW)
-	rows := maxInt(strings.Count(table, "\n")+1, strings.Count(info, "\n")+1)
-	divider := make([]string, rows)
-	for i := range divider {
-		divider[i] = styBorder.Render(" │ ")
-	}
-	body := lipgloss.JoinHorizontal(lipgloss.Top,
-		lipgloss.NewStyle().Width(tableW).Render(table),
-		strings.Join(divider, "\n"),
-		info,
-	)
-	b.WriteString(body)
+	b.WriteString(renderTwoPanes(table, info, tableW))
 	b.WriteString("\n")
-	b.WriteString(styBorder.Render(strings.Repeat("─", m.w)))
+	b.WriteString(styBorder.Render(strings.Repeat("─", max(m.w, 0))))
 	b.WriteString("\n")
 	b.WriteString(m.footerView())
 	return altView(b.String())
 }
 
+// renderTwoPanes joins left and right panes side-by-side with a full-height
+// divider column. JoinHorizontal pads a single-line element with blanks rather
+// than repeating it, so the divider is built as a column matching the taller
+// pane.
+func renderTwoPanes(left, right string, leftW int) string {
+	rows := max(strings.Count(left, "\n")+1, strings.Count(right, "\n")+1)
+	divider := make([]string, rows)
+	for i := range divider {
+		divider[i] = styBorder.Render(" │ ")
+	}
+	return lipgloss.JoinHorizontal(lipgloss.Top,
+		lipgloss.NewStyle().Width(leftW).Render(left),
+		strings.Join(divider, "\n"),
+		right,
+	)
+}
+
 // infoWidth is the README panel width: half the terminal.
 //
 // The only thing that overrides that is the table's own minimum — the glyph, a
-// 12-cell name and both state columns — which matters on a narrow terminal
-// where half is not enough to render a row at all.
+// 12-cell name, VER., IMAGE, and BOX columns — which matters on a narrow
+// terminal where half is not enough to render a row at all.
 func (m *model) infoWidth() int {
 	w := m.w * 50 / 100
 	// dividerWidth comes off the top as well: the table is what is left after
@@ -669,10 +690,9 @@ func (m *model) infoWidth() int {
 }
 
 const (
-	// minTableWidth is the narrowest usable table: a 2-cell gutter, the
-	// platform glyph, the 12-cell floor on the name column, both state columns
-	// and the gap between them.
-	minTableWidth = 30
+	// minTableWidth is the narrowest usable table: a 4-cell prefix, the 12-cell
+	// floor on APP, 4-cell VER., 6-cell IMAGE, 6-cell BOX, and 2-cell gaps.
+	minTableWidth = 38
 	// dividerWidth is the " │ " column between the table and the panel.
 	dividerWidth = 3
 	// minPanelWidth is the narrowest README panel worth drawing. Below this,
@@ -725,35 +745,78 @@ func (m *model) tabsView() string {
 		}
 	}
 	row := lipgloss.JoinHorizontal(lipgloss.Top, tabs...)
-	return row + "\n" + styBorder.Render(strings.Repeat("─", m.w))
+	return row + "\n" + styBorder.Render(strings.Repeat("─", max(m.w, 0)))
+}
+
+func (m *model) versionCell(a App) (string, lipgloss.Style) {
+	if u := m.updateFor(a); u != nil {
+		if u.State == updAvailable {
+			return fmt.Sprintf("%s → %s", u.Installed, u.Latest), styUpdate
+		}
+		if u.Installed != "" {
+			return u.Installed, styDesc
+		}
+	}
+	if a.Record != nil && a.Record.Release != "" {
+		return a.Record.Release, styDesc
+	}
+	return "", styDesc
+}
+
+// renderHostBadge draws a rounded-cap pill badge for host-only apps:
+// small-caps "ʜᴏꜱᴛ" inside Nerd Font rounded caps, or "(host)" under --ascii.
+func renderHostBadge(nerd, sel, dim bool) string {
+	if nerd {
+		fill, fg := colBorder, colGlyph
+		if dim {
+			fill, fg = colSelBg, colDim
+		}
+		capSty := lipgloss.NewStyle().Foreground(fill)
+		txtSty := lipgloss.NewStyle().Foreground(fg).Background(fill)
+		if sel {
+			capSty = capSty.Background(colSelBg)
+			txtSty = txtSty.Bold(true)
+		}
+		return capSty.Render("\ue0b6") + txtSty.Render("\u029c\u1d0f\ua731\u1d1b") + capSty.Render("\ue0b4")
+	}
+	capSty, txtSty := styBorder, styGlyph
+	if dim {
+		capSty, txtSty = styDesc, styDesc
+	}
+	if sel {
+		capSty = capSty.Background(colSelBg).Bold(true)
+		txtSty = txtSty.Background(colSelBg).Bold(true)
+	}
+	return capSty.Render("(") + txtSty.Render("host") + capSty.Render(")")
 }
 
 func (m *model) tableView(width int) string {
 	v := m.visible()
-	// Both columns are glyph-only: IMAGE has two states and BOX three, few
-	// enough that a word adds nothing. Every value is one cell, so the glyphs
-	// align down the column by construction — right-aligning "✓ built" against
-	// a bare "✗" is what left them ragged before. The help overlay carries the
-	// legend.
-	imgW, boxW := 5, 3
-	// Gap between the two state columns. They are only a glyph wide each, so a
-	// single space read as one column rather than two.
-	const colGap = 4
+	imgW, boxW := 6, 6
+	const colGap = 2
 	// Both the header and the rows open with a 4-cell prefix — "    " above,
-	// gutter + glyph + space below — so the APP field must be the same width in
-	// each, or the state columns start two cells later on rows than in the
-	// header.
-	nameW := width - imgW - boxW - colGap - 5
-	if nameW < 12 {
-		nameW = 12
+	// gutter + glyph + space below.
+	const fixed = 4 + colGap*3 + 6 + 6
+
+	verW := 4 // "VER."
+	for _, a := range v {
+		verTxt, _ := m.versionCell(a)
+		verW = max(verW, ansi.StringWidth(verTxt))
 	}
+	maxVerW := max(width-fixed-12, 4)
+	verW = min(verW, maxVerW)
+
+	nameW := max(width-fixed-verW, 12)
 
 	var b strings.Builder
-	// State columns are right-aligned, header and values alike: the values vary
-	// in length ("✓ built" vs a bare "✗"), so left-aligning left the header
-	// visibly offset from the text beneath it.
-	b.WriteString(styHeader.Render(fmt.Sprintf("    %-*s %s%s%s",
-		nameW, "APP", "IMAGE", strings.Repeat(" ", colGap), "BOX")))
+	b.WriteString(styHeader.Render(fmt.Sprintf("    %s%s%s%s%s%s%s",
+		pad("APP", nameW),
+		strings.Repeat(" ", colGap),
+		pad("VER.", verW),
+		strings.Repeat(" ", colGap),
+		padCenter("IMAGE", imgW),
+		strings.Repeat(" ", colGap),
+		padCenter("BOX", boxW))))
 	b.WriteString("\n")
 
 	if len(v) == 0 {
@@ -771,6 +834,7 @@ func (m *model) tableView(width int) string {
 		sel := i == m.rowIdx
 
 		glyph, glyphSty := m.icons.appGlyph(a)
+		verTxt, verSty := m.versionCell(a)
 		imgTxt, imgSty := m.icons.image(a)
 		if u := m.updateFor(a); u != nil && u.State == updAvailable {
 			imgTxt, imgSty = "↑", styUpdate
@@ -795,21 +859,43 @@ func (m *model) tableView(width int) string {
 		// Unmaintained apps are greyed out across the whole row, selected or
 		// not; the selection background still shows where the cursor is.
 		if a.Unmaintained {
-			nameSty, glyphSty, imgSty, boxSty = styDesc, styDesc, styDesc, styDesc
+			nameSty, glyphSty, verSty, imgSty, boxSty = styDesc, styDesc, styDesc, styDesc, styDesc
+		}
+
+		renderCentered := func(txt string, st lipgloss.Style, w int) string {
+			n := ansi.StringWidth(txt)
+			if n >= w {
+				return on(st).Render(trunc(txt, w))
+			}
+			left := (w - n) / 2
+			right := w - n - left
+			return on(plain).Render(strings.Repeat(" ", left)) +
+				on(st).Render(txt) +
+				on(plain).Render(strings.Repeat(" ", right))
 		}
 
 		label := trunc(a.Label(), nameW)
-		used := 4 + nameW + 1 + imgW + colGap + boxW
-		trail := maxInt(width-used, 0)
+		verCell := pad(trunc(verTxt, verW), verW)
+		used := fixed + nameW + verW
+		trail := max(width-used, 0)
+
+		imgCell := renderCentered(imgTxt, imgSty, imgW)
+		boxCell := renderCentered(boxTxt, boxSty, boxW)
+		if a.HostOnly {
+			badge := renderHostBadge(m.icons.nerd, sel, a.Unmaintained)
+			imgCell, boxCell = badge, badge
+		}
 
 		b.WriteString(on(plain).Render("  "))
 		b.WriteString(on(glyphSty).Render(glyph))
 		b.WriteString(on(plain).Render(" "))
 		b.WriteString(on(nameSty).Render(pad(label, nameW)))
-		b.WriteString(on(plain).Render(" "))
-		b.WriteString(on(imgSty).Render(padCenter(imgTxt, imgW)))
 		b.WriteString(on(plain).Render(strings.Repeat(" ", colGap)))
-		b.WriteString(on(boxSty).Render(padCenter(boxTxt, boxW)))
+		b.WriteString(on(verSty).Render(verCell))
+		b.WriteString(on(plain).Render(strings.Repeat(" ", colGap)))
+		b.WriteString(imgCell)
+		b.WriteString(on(plain).Render(strings.Repeat(" ", colGap)))
+		b.WriteString(boxCell)
 		b.WriteString(on(plain).Render(strings.Repeat(" ", trail)))
 		b.WriteString("\n")
 	}
@@ -822,7 +908,7 @@ func (m *model) tableView(width int) string {
 // padCenter centres text in w cells, so a one-cell glyph sits under the middle
 // of its header.
 func padCenter(s string, w int) string {
-	n := len([]rune(s))
+	n := ansi.StringWidth(s)
 	if n >= w {
 		return s
 	}
@@ -830,18 +916,9 @@ func padCenter(s string, w int) string {
 	return strings.Repeat(" ", left) + s + strings.Repeat(" ", w-n-left)
 }
 
-// padLeft left-pads to w cells, right-aligning the text.
-func padLeft(s string, w int) string {
-	n := len([]rune(s))
-	if n >= w {
-		return s
-	}
-	return strings.Repeat(" ", w-n) + s
-}
-
-// pad right-pads to w display cells, counting runes rather than bytes.
+// pad right-pads to w display cells.
 func pad(s string, w int) string {
-	n := len([]rune(s))
+	n := ansi.StringWidth(s)
 	if n >= w {
 		return s
 	}
@@ -904,7 +981,7 @@ func (m *model) contextLine() string {
 	// the command list is what gets clipped.
 	room := m.w - lipgloss.Width(img) - 5
 	return img + styDesc.Render("   ⇥ ") +
-		styRow.Render(trunc(strings.Join(exports, " "), maxInt(room, 10)))
+		styRow.Render(trunc(strings.Join(exports, " "), max(room, 10)))
 }
 
 func (m *model) keysLine() string {
@@ -978,13 +1055,14 @@ func (m *model) helpView() string {
 	}
 	b.WriteString("\n" + styTitle.Render("  columns") + "\n\n")
 	legend := [][2]string{
+		{"VER.", "installed release, or installed → latest when an update is out"},
 		{"IMAGE  ✓", "image built"},
 		{"IMAGE  ↑", "built, and a newer release is out (n for its notes)"},
 		{"IMAGE  ✗", "not built"},
 		{"BOX    ●", "box exists and is running"},
 		{"BOX    ○", "box exists, stopped"},
 		{"BOX    ✗", "no box"},
-		{"(blank)", "host-only app — no image or box"},
+		{"host", "host-only app — installs to the host, no image or box"},
 	}
 	for _, r := range legend {
 		b.WriteString(fmt.Sprintf("  %s  %s\n",
@@ -1012,17 +1090,16 @@ func altView(content string) tea.View {
 var mouseEnabled = true
 
 func trunc(s string, w int) string {
-	if w <= 1 || len([]rune(s)) <= w {
+	if w <= 0 {
+		return ""
+	}
+	if ansi.StringWidth(s) <= w {
 		return s
 	}
-	return string([]rune(s)[:w-1]) + "…"
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
+	if w == 1 {
+		return "…"
 	}
-	return b
+	return ansi.Truncate(s, w, "…")
 }
 
 // updateLabel is the footer's note on the selected app's version.

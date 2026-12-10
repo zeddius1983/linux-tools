@@ -55,7 +55,7 @@ fi
 grep -q "cannot find 'absent-command'" "$work/error" || fail 'missing absent-command diagnostic'
 
 distrobox() {
-    [[ "$*" == "enter test-box -- bash -c command -pv 'test-command'" ]] || return 1
+    [[ "$*" == "enter test-box -- bash -c command -pv \"\$1\" _ test-command" ]] || return 1
     printf 'startup notice\n/usr/bin/test-command\n'
     echo 'visible stderr notice' >&2
 }

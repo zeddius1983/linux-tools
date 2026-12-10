@@ -48,7 +48,6 @@ main() {
         compare)
             exec /opt/gpu-unlock-venv/bin/python "$GPU_UNLOCK_SHARE/benchmark.py" compare "$@"
             ;;
-        help|-h|--help) usage ;;
         *) usage >&2; return 1 ;;
     esac
 }

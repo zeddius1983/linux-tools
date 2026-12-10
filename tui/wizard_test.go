@@ -274,7 +274,7 @@ func TestInfoPanelScrolls(t *testing.T) {
 	const w, h = 60, 10
 
 	top := p.view(a, nil, w, h)
-	if !p.canScroll(a, w, h) {
+	if len(strings.Split(p.readme(a.Name, w), "\n")) <= h {
 		t.Fatal("dev-toolbox README should overflow a 10-line panel")
 	}
 

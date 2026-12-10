@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -43,15 +42,11 @@ type updateCache struct {
 }
 
 func updateCachePath() string {
-	base := os.Getenv("XDG_CACHE_HOME")
-	if base == "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return ""
-		}
-		base = filepath.Join(home, ".cache")
+	p, err := cachePath("update-check")
+	if err != nil {
+		return ""
 	}
-	return filepath.Join(base, "homelab", "update-check")
+	return p
 }
 
 // latestTagURL is the release page whose redirect names the newest tag.
@@ -73,7 +68,7 @@ func fetchLatestTag(ctx context.Context) (string, error) {
 	}
 	defer resp.Body.Close()
 
-	final := resp.Request.URL.String()
+	final := resp.Request.URL.Path
 	idx := strings.LastIndex(final, "/releases/tag/")
 	if idx < 0 {
 		return "", nil
@@ -104,10 +99,8 @@ func checkUpdate() tea.Cmd {
 		}
 
 		if path != "" {
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err == nil {
-				if data, err := json.Marshal(updateCache{CheckedAt: time.Now(), Latest: tag}); err == nil {
-					_ = os.WriteFile(path, data, 0o644)
-				}
+			if data, err := json.Marshal(updateCache{CheckedAt: time.Now(), Latest: tag}); err == nil {
+				writeCacheFile(path, data)
 			}
 		}
 		return updateMsg{latest: tag}

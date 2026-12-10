@@ -16,7 +16,7 @@ RUN dnf -y --nodocs --setopt=install_weak_deps=False install \
   radeontop procps-ng \
   && dnf clean all && rm -rf /var/cache/dnf/*
 
-RUN mkdir -p /opt/lmstudio /usr/local/bin
+RUN mkdir -p /opt/lmstudio
 
 RUN curl -fL \
   https://lmstudio.ai/download/latest/linux/x64 \
@@ -24,11 +24,7 @@ RUN curl -fL \
   chmod +x /opt/lmstudio/LM-Studio.AppImage
 
 RUN printf '#!/usr/bin/env bash\nexec /opt/lmstudio/LM-Studio.AppImage "$@"\n' \
-  > /usr/local/bin/lmstudio && \
-  chmod +x /usr/local/bin/lmstudio
-
-RUN mkdir -p /usr/share/applications && \
-  printf '[Desktop Entry]\nName=LM Studio\nExec=lmstudio %%U\nIcon=lmstudio\nTerminal=false\nType=Application\nCategories=Development;\nMimeType=x-scheme-handler/lmstudio;\n' \
-  > /usr/share/applications/lmstudio.desktop
+  > /usr/bin/lmstudio && \
+  chmod +x /usr/bin/lmstudio
 
 CMD ["/bin/bash"]

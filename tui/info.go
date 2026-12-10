@@ -103,19 +103,21 @@ func (p *infoPanel) view(a App, upd *appUpdate, width, height int) string {
 		src = p.releaseNotes(a, upd, width)
 	}
 	body := strings.Split(src, "\n")
+	return renderScrollViewport(body, &p.top, width, height)
+}
 
-	if p.top > len(body)-height {
-		p.top = len(body) - height
+// renderScrollViewport slices body from *top for height lines, clamping *top,
+// padding to constant height, and capping each line at width.
+func renderScrollViewport(body []string, top *int, width, height int) string {
+	if *top > len(body)-height {
+		*top = len(body) - height
 	}
-	if p.top < 0 {
-		p.top = 0
+	if *top < 0 {
+		*top = 0
 	}
-	end := p.top + height
-	if end > len(body) {
-		end = len(body)
-	}
+	end := min(*top+height, len(body))
 
-	lines := append([]string{}, body[p.top:end]...)
+	lines := append([]string{}, body[*top:end]...)
 	// Pad so the panel keeps a constant height and the footer does not jump.
 	for len(lines) < height {
 		lines = append(lines, "")
@@ -124,11 +126,6 @@ func (p *infoPanel) view(a App, upd *appUpdate, width, height int) string {
 		lines[i] = lipgloss.NewStyle().MaxWidth(width).Render(l)
 	}
 	return strings.Join(lines, "\n")
-}
-
-// canScroll reports whether the README overflows the panel, for a hint.
-func (p *infoPanel) canScroll(a App, width, height int) bool {
-	return len(strings.Split(p.readme(a.Name, width), "\n")) > height
 }
 
 // scroll moves the README view, clamped by the caller's next render.

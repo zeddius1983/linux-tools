@@ -42,7 +42,7 @@ function parsePorts(spec: string) {
     if (!match) continue
     const first = Number(match[1])
     const last = Number(match[2] ?? match[1])
-    for (let port = first; port <= Math.min(last, 65535); port++) ports.add(port)
+    for (let port = Math.max(1, first); port <= Math.min(last, 65535); port++) ports.add(port)
   }
   return ports
 }
@@ -71,6 +71,7 @@ function llmctlSessions() {
   for (const file of files) {
     try {
       const record = JSON.parse(readFileSync(join(dir, file), "utf8")) as Session
+      if (!Number.isInteger(record?.port) || record.port < 1 || record.port > 65535) continue
       const known = sessions.get(record.port)
       if (!known || record.started_unix > known.started_unix) sessions.set(record.port, record)
     } catch {}
@@ -124,7 +125,8 @@ async function probe(port: number, session: Session | undefined, previous: Serve
       const running: any = await getJSON(`${base}/api/ps`)
       const names = (running?.models ?? []).map((model: any) => String(model.name))
       const serve = session?.command.indexOf("serve") ?? -1
-      loaded = names.length ? names : serve >= 0 ? [session!.command[serve + 1]] : []
+      const serveModel = serve >= 0 ? session!.command[serve + 1] : undefined
+      loaded = names.length ? names : serveModel ? [serveModel] : []
       context = contextTokens(flagValue(session, ["--ctx-len"]))
     } else if (res.headers.get("server")?.toLowerCase() === "llama.cpp") {
       label = `llama.cpp (port ${port})`
