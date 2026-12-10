@@ -22,27 +22,27 @@ Setup asks two questions:
 ## Install
 
 ```bash
-tools setup comfyui
+homelab setup comfyui
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help comfyui` lists the parameters
+nothing and runs straight through. `homelab help comfyui` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0
+homelab setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0
 ```
 
-Re-running `tools setup comfyui` rebuilds from scratch, so it is also how you
+Re-running `homelab setup comfyui` rebuilds from scratch, so it is also how you
 switch GPU backend or change release. Models, generated images, inputs and saved
 workflows all live under `~/.comfyui/` (see [Storage](#storage)) and survive the
 rebuild; custom nodes do not.
 
 ### Non-interactive install
 
-Run with no wizard — a scripted `tools setup comfyui`, or a non-tty shell — and
+Run with no wizard — a scripted `homelab setup comfyui`, or a non-tty shell — and
 you get the defaults: **AMD/ROCm at `master`**. Pinning either means handing the
-answers to `tools` in a wizard state file:
+answers to `homelab` in a wizard state file:
 
 ```bash
 cat > /tmp/comfyui.state <<'EOF'
@@ -52,24 +52,24 @@ BUILD_ARGS="--build-arg COMFY_GPU=nvidia --build-arg COMFY_REF=v0.30.0"
 VARIANT="nvidia"
 EOF
 
-LT_SKIP_WIZARD=1 LT_WIZARD_STATE=/tmp/comfyui.state tools setup comfyui
+HL_SKIP_WIZARD=1 HL_WIZARD_STATE=/tmp/comfyui.state homelab setup comfyui
 ```
 
-`BUILD_ARGS` and `VARIANT` must agree. `VARIANT` is what makes `tools create`
+`BUILD_ARGS` and `VARIANT` must agree. `VARIANT` is what makes `homelab create`
 use `create_flags.nvidia`; a bare `podman build --build-arg COMFY_GPU=nvidia`
-followed by `tools create comfyui` builds an NVIDIA **image** and then creates
+followed by `homelab create comfyui` builds an NVIDIA **image** and then creates
 the box with the **AMD** flags — `/dev/kfd` and no CDI device — which on an
 NVIDIA-only host fails to create or comes up with no usable GPU.
 
-The equivalent by hand, if you would rather not go through `tools`:
+The equivalent by hand, if you would rather not go through `homelab`:
 
 ```bash
-tools rm comfyui && podman rmi linux-tools/comfyui:latest
+homelab rm comfyui && podman rmi homelab/comfyui:latest
 podman build --build-arg COMFY_GPU=nvidia --build-arg COMFY_REF=v0.30.0 \
-  -t linux-tools/comfyui:latest apps/comfyui
-distrobox create --name comfyui-box --image linux-tools/comfyui:latest --yes --no-entry \
+  -t homelab/comfyui:latest apps/comfyui
+distrobox create --name comfyui-box --image homelab/comfyui:latest --yes --no-entry \
   --additional-flags "$(cat apps/comfyui/create_flags.nvidia)"
-tools export comfyui
+homelab export comfyui
 ```
 
 ### NVIDIA prerequisite — the CDI spec
@@ -84,7 +84,7 @@ sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
 
 Regenerate after every driver update (the spec pins driver library paths).
 Verify with `nvidia-ctk cdi list` — it should show `nvidia.com/gpu=all`. Without
-it, `tools setup` fails at container-create time with podman's
+it, `homelab setup` fails at container-create time with podman's
 `no such device nvidia.com/gpu=all`.
 
 > Do **not** use `distrobox create --nvidia` here. On a rootless-podman host it
@@ -251,7 +251,7 @@ sub-directory; ComfyUI picks them up on refresh.
 Models come from `extra_model_paths.yaml`; the others are `--output-directory`,
 `--input-directory`, `--user-directory` and `--database-url` passed by the
 launcher. ComfyUI's own defaults for all of them are inside `/opt/ComfyUI`,
-which `tools setup` destroys.
+which `homelab setup` destroys.
 
 `--database-url` needs setting separately because it does **not** follow
 `--user-directory` — its default is computed from the install directory at
@@ -268,7 +268,7 @@ path.
 
 Earlier images wrote outputs and workflows to `/opt/ComfyUI/output` and
 `/opt/ComfyUI/user`, inside the container. **Rescue them before the next
-`tools setup comfyui`**, which deletes the image:
+`homelab setup comfyui`**, which deletes the image:
 
 ```bash
 distrobox enter comfyui-box -- \

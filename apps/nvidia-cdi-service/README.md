@@ -51,7 +51,7 @@ that doesn't have the toolkit yet.
 ## Install
 
 ```bash
-tools setup nvidia-cdi-service
+homelab setup nvidia-cdi-service
 ```
 
 Runs `install.sh` on the host: copies the unit to `/etc/systemd/system`,
@@ -60,7 +60,7 @@ Runs `install.sh` on the host: copies the unit to `/etc/systemd/system`,
 ## Remove
 
 ```bash
-tools rm nvidia-cdi-service
+homelab rm nvidia-cdi-service
 ```
 
 Disables and deletes the unit (leaves the current `/etc/cdi/nvidia.yaml` in place).

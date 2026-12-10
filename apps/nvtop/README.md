@@ -19,15 +19,15 @@ via [CDI](https://github.com/cncf-tags/container-device-interface).
 ## Install
 
 ```bash
-tools setup nvtop
+homelab setup nvtop
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help nvtop` lists the parameters
+nothing and runs straight through. `homelab help nvtop` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup nvtop NVTOP_GPU=nvidia
+homelab setup nvtop NVTOP_GPU=nvidia
 ```
 
 Setup asks which GPU passthrough to use:
@@ -37,7 +37,7 @@ Setup asks which GPU passthrough to use:
 | **AMD / Intel** (default) | No extra flags — the `/dev/dri` + `/sys` access Distrobox gives every box is enough | none |
 | **NVIDIA (CDI)** | Adds `--device nvidia.com/gpu=all` so the host driver's NVML is injected | `/etc/cdi/nvidia.yaml` (below) |
 
-Run non-interactively (scripts, `LT_SKIP_WIZARD`) and you get the **AMD / Intel**
+Run non-interactively (scripts, `HL_SKIP_WIZARD`) and you get the **AMD / Intel**
 default, which works on every host.
 
 ### NVIDIA only: generate the host CDI spec (one-time)
@@ -59,7 +59,7 @@ unresolvable CDI devices nvidia.com/gpu=all
 ```
 
 Fix by generating the spec (no rebuild needed — podman re-reads it on every
-start), or re-run `tools setup nvtop` and choose **AMD / Intel**. Do **not** use
+start), or re-run `homelab setup nvtop` and choose **AMD / Intel**. Do **not** use
 `distrobox create --nvidia` on this host — it hangs in a driver-remount loop.
 
 ## Usage

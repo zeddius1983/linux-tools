@@ -23,7 +23,7 @@ grep -q 'conflicting files' "$work/error" || fail 'initialization error was hidd
 grep -q 'failed to initialize' "$work/error" || fail 'missing initialization diagnostic'
 if grep -q 'Exporting binary' "$work/output"; then fail 'export continued after initialization failure'; fi
 
-# Match tools.sh's setup/finish sequence: a real cmd_export failure must abort
+# Match homelab.sh's setup/finish sequence: a real cmd_export failure must abort
 # before the success banner, even though build/create themselves succeeded.
 if bash -c '
     set -euo pipefail

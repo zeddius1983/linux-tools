@@ -1,7 +1,7 @@
 FROM docker.io/library/archlinux:base-devel
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/pacman.sh && rm -rf /tmp/distrobox-deps
 
@@ -19,7 +19,7 @@ RUN pacman -Syu --noconfirm --needed \
 
 # aikitoria fork + branch pinned to a specific driver version (has GeForce PCIe P2P
 # via BAR1). Override with --build-arg to track a different driver. CACHE_BUST (set
-# by `tools build`) busts the clone layer so a rebuild re-pulls the branch head.
+# by `homelab build`) busts the clone layer so a rebuild re-pulls the branch head.
 ARG P2P_REMOTE=https://github.com/aikitoria/open-gpu-kernel-modules
 ARG P2P_BRANCH=610.43.03-p2p
 ARG CACHE_BUST=0

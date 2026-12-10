@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -26,7 +26,7 @@ RUN add-apt-repository -y ppa:lemonade-team/stable \
 
 # Release to install. "latest" resolves the newest GitHub release at build
 # time; the interactive setup wizard offers the last 10 tags (FLM_REF).
-# CACHE_BUST is passed fresh by tools.sh on every build so this layer re-runs
+# CACHE_BUST is passed fresh by homelab.sh on every build so this layer re-runs
 # instead of reusing a stale cached download; the apt layers above stay cached.
 ARG CACHE_BUST=0
 ARG FLM_REF=latest
@@ -48,9 +48,9 @@ RUN set -e; \
 # The release actually installed, as the picker writes it ("v1.0.11"), for the
 # dashboard's update check; read back by record_install (lib/commands.sh). The
 # .deb's own version is the release's without the "v".
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && v="$(dpkg-query -W -f='${Version}' fastflowlm)" \
-    && test -n "$v" && echo "v$v" > /usr/share/linux-tools/release
+    && test -n "$v" && echo "v$v" > /usr/share/homelab/release
 
 # The .deb ships /usr/bin/flm -> /opt/fastflowlm/bin/flm, so `bin:flm` exports
 # cleanly. Runtime state (models, config) lives under $HOME and is therefore

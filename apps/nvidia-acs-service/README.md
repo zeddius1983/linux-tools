@@ -58,7 +58,7 @@ Find your GPU IDs with `lspci -nn | grep -i nvidia` (the `[10de:xxxx]` part).
 ## Install
 
 ```bash
-tools setup nvidia-acs-service
+homelab setup nvidia-acs-service
 ```
 
 Runs `install.sh` on the host: ensures pciutils, installs the script to
@@ -67,7 +67,7 @@ Runs `install.sh` on the host: ensures pciutils, installs the script to
 ## Remove
 
 ```bash
-tools rm nvidia-acs-service
+homelab rm nvidia-acs-service
 ```
 
 ## Files

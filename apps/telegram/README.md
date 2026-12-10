@@ -15,7 +15,7 @@ libraries it needs, and starts it through a small `telegram-desktop` launcher
 ## Install
 
 ```bash
-tools setup telegram
+homelab setup telegram
 ```
 
 No parameters and no `create_flags`.
@@ -40,7 +40,7 @@ built. Telegram's built-in updater can't replace files in `/opt/Telegram`,
 which is owned by root inside the box, so update by rebuilding:
 
 ```bash
-tools setup telegram
+homelab setup telegram
 ```
 
 Your login and chats aren't affected (see below).
@@ -78,8 +78,8 @@ Your login and chats aren't affected (see below).
 
   A link starts Telegram in the background and returns straight away, so the
   app that opened it doesn't wait. If Telegram is already running, the link is
-  handed to it. The first launch after `tools setup telegram` is what sets this
-  up; `tools rm telegram` removes the handler with the box's other menu entries.
+  handed to it. The first launch after `homelab setup telegram` is what sets this
+  up; `homelab rm telegram` removes the handler with the box's other menu entries.
   Other boxes need `flatpak` on the host for `distrobox-host-exec`, as everywhere
   else in this repo.
 - **Amd64 only.** Telegram publishes the Linux tarball for x86-64 only, so the

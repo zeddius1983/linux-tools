@@ -13,15 +13,15 @@ Unlike every other app in this repo, nothing runs inside the container at runtim
 ## Install
 
 ```bash
-tools setup shell-toolbox
+homelab setup shell-toolbox
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help shell-toolbox` lists the parameters
+nothing and runs straight through. `homelab help shell-toolbox` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup shell-toolbox TOOLS=fzf,bat,eza,zoxide
+homelab setup shell-toolbox TOOLS=fzf,bat,eza,zoxide
 ```
 
 The interactive wizard (`wizard/00-tools.packages`) lets you pick which tools to install. Re-running is idempotent: deselected tools are removed, selected ones are (re)installed, and the managed config is regenerated.
@@ -78,6 +78,6 @@ All utilities are downloaded as static musl binaries from their GitHub release p
 
 - **Host package manager** is used only for Zsh itself (apt / dnf / pacman / zypper, auto-detected from `/etc/os-release`) so the shell registers in `/etc/shells` and `chsh` works.
 - **No plugin manager** — plugins are plain `git clone`s sourced directly.
-- Re-run `tools setup shell-toolbox` (or `shell-toolbox-install --tools "…"`) any time to add/remove tools or pull updated binaries.
+- Re-run `homelab setup shell-toolbox` (or `shell-toolbox-install --tools "…"`) any time to add/remove tools or pull updated binaries.
 - `zsh-install` remains available as a compatibility alias for the renamed installer.
 - **GitHub rate limit**: the installer resolves the latest releases through the GitHub API, which allows 60 anonymous requests per hour per address. With `GITHUB_TOKEN` or `GH_TOKEN` set on the host (e.g. `export GH_TOKEN=$(gh auth token)` in `~/.zshrc`) it authenticates and gets 5000/hour; the variable passes into the box through `distrobox enter`. The token needs no permissions.

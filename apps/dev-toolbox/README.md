@@ -13,15 +13,15 @@ access to projects and caches in the shared home directory.
 ## Install
 
 ```bash
-tools setup dev-toolbox
+homelab setup dev-toolbox
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help dev-toolbox` lists the parameters
+nothing and runs straight through. `homelab help dev-toolbox` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup dev-toolbox TOOLS=node,uv,go
+homelab setup dev-toolbox TOOLS=node,uv,go
 ```
 
 The interactive wizard lets you install Node.js, uv, Go, Rust, SDKMAN, language
@@ -32,7 +32,7 @@ dependency. Selecting Rust Analyzer also selects the managed Rust toolchain.
 For a non-interactive install, set up the box and then run the installer:
 
 ```bash
-tools setup dev-toolbox
+homelab setup dev-toolbox
 dev-toolbox-install --tools "node uv firecrawl go rust sdkman rust-lsp java-lsp kotlin-lsp"
 ```
 

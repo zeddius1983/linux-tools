@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -44,7 +44,7 @@ RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
 # the page's tag-match| hides and /releases/latest never resolves to (it skips
 # pre-releases). The asset name carries the bare version, so "latest" is first
 # resolved to its tag through the /releases/latest redirect, without an API call.
-# CACHE_BUST is fresh on every `tools build/setup`, so "latest" is never
+# CACHE_BUST is fresh on every `homelab build/setup`, so "latest" is never
 # satisfied by a stale layer.
 #
 # Installing the .deb through apt resolves its Depends. Its postinst links
@@ -81,7 +81,7 @@ RUN echo "==> Installing Orca ${ORCA_RELEASE} (cache-bust: ${CACHE_BUST})" \
               -e 's@^Exec=/opt/Orca/orca-ide@Exec=/usr/bin/orca-ide-launch@' \
         /usr/share/applications/orca-ide.desktop \
     && grep -q '^Exec=/usr/bin/orca-ide-launch ' /usr/share/applications/orca-ide.desktop \
-    && mkdir -p /usr/share/linux-tools && echo "$tag" > /usr/share/linux-tools/release
+    && mkdir -p /usr/share/homelab && echo "$tag" > /usr/share/homelab/release
 
 # Tray icon (orca-tray) showing that Orca's terminal daemon is still running
 # after the window closes, with a Quit Completely item; Orca draws none on

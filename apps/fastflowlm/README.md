@@ -18,15 +18,15 @@ XDNA1 and are **not** supported.
 ## Install
 
 ```bash
-tools setup fastflowlm
+homelab setup fastflowlm
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help fastflowlm` lists the parameters
+nothing and runs straight through. `homelab help fastflowlm` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup fastflowlm FLM_REF=v1.0.7
+homelab setup fastflowlm FLM_REF=v1.0.7
 ```
 
 The interactive setup shows a release picker (last 10 GitHub releases), with
@@ -98,7 +98,7 @@ Two things that make this not take effect:
   in (or reboot) and confirm with `ulimit -Hl`.
 - **Recreate the box afterwards.** Podman captures rlimits when the container is
   *created*, so an existing box keeps the old ceiling:
-  `tools rm fastflowlm && tools create fastflowlm && tools export fastflowlm`
+  `homelab rm fastflowlm && homelab create fastflowlm && homelab export fastflowlm`
   (seconds — the image is not rebuilt).
 
 `create_flags` deliberately carries no `--ulimit memlock`: rootless Podman cannot
@@ -138,7 +138,7 @@ is reachable at `http://localhost:52625/v1` from the host and any other app on i
 | `~/.config/flm/` | Downloaded models (default) |
 | `/opt/fastflowlm/share/flm/xclbins/` | NPU kernel binaries (in-image, per model family) |
 
-Models live under the shared `$HOME`, so they survive `tools setup` rebuilds and are
+Models live under the shared `$HOME`, so they survive `homelab setup` rebuilds and are
 visible from the host. Override the location with `FLM_MODEL_PATH`.
 
 Model downloads come from HuggingFace. If a download is corrupted, re-fetch with
@@ -151,4 +151,4 @@ Model downloads come from HuggingFace. If a download is corrupted, re-fetch with
   passing validate does not guarantee XRT can open device index 0. If `flm run` fails
   with `No such device with index '0'`, check `xrt-smi examine` first.
 - The box is created with `--device /dev/accel/accel0`, so the device must exist on
-  the host **before** `tools create` / `tools setup` runs.
+  the host **before** `homelab create` / `homelab setup` runs.

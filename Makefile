@@ -17,13 +17,13 @@ help:
 	@echo "Available apps: $(APPS)"
 
 $(SETUP_TARGETS): setup-%:
-	./tools.sh setup $*
+	./homelab.sh setup $*
 
 $(BUILD_TARGETS): build-%:
-	./tools.sh build $*
+	./homelab.sh build $*
 
 $(EXPORT_TARGETS): export-%:
-	./tools.sh export $*
+	./homelab.sh export $*
 
 $(RM_TARGETS): rm-%:
-	./tools.sh rm $*
+	./homelab.sh rm $*

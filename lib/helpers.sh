@@ -1,20 +1,21 @@
 # shellcheck shell=bash
 # ── Naming ───────────────────────────────────────────────────────────────────
 
-image_name() { echo "linux-tools/$1:latest"; }
-box_name()   { echo "$1-box"; }
+image_name()        { echo "homelab/$1:latest"; }
+legacy_image_name() { echo "linux-tools/$1:latest"; }
+box_name()          { echo "$1-box"; }
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
 
 # Commands that touch images or boxes need podman or docker; install, version
-# and update do not. Checking here rather than at startup means linux-tools can
+# and update do not. Checking here rather than at startup means homelab can
 # be installed on a host that has not set up a container runtime yet, and says
 # so when it first matters instead of refusing to install at all.
 require_runtime() {
     [[ -n "${RUNTIME:-}" ]] && return 0
     echo "Error: neither podman nor docker found." >&2
     if [[ -f /run/.containerenv ]]; then
-        echo "       running inside a container; invoke via 'distrobox-host-exec tools ...' or from the host." >&2
+        echo "       running inside a container; invoke via 'distrobox-host-exec homelab ...' or from the host." >&2
     else
         echo "       podman: https://podman.io/docs/installation" >&2
     fi
@@ -39,7 +40,26 @@ github_curl() {
 # ── Status helpers ───────────────────────────────────────────────────────────
 
 image_exists() {
-    $RUNTIME image exists "$(image_name "$1")" 2>/dev/null
+    $RUNTIME image exists "$(image_name "$1")" 2>/dev/null \
+        || $RUNTIME image exists "$(legacy_image_name "$1")" 2>/dev/null
+}
+
+active_image_name() {
+    if $RUNTIME image exists "$(image_name "$1")" 2>/dev/null; then
+        image_name "$1"
+    elif $RUNTIME image exists "$(legacy_image_name "$1")" 2>/dev/null; then
+        legacy_image_name "$1"
+    else
+        image_name "$1"
+    fi
+}
+
+remove_app_images() {
+    local img
+    for img in "$(image_name "$1")" "$(legacy_image_name "$1")"; do
+        $RUNTIME image exists "$img" 2>/dev/null && $RUNTIME rmi "$img"
+    done
+    return 0
 }
 
 box_exists() {
@@ -59,7 +79,7 @@ box_exists() {
 # read through /proc/<pid>/root, which works whatever cgroup they are in and
 # even when the box is stopped. Podman only: docker writes no ID there.
 #
-# Run it before anything is removed: if it kills the terminal `tools` was
+# Run it before anything is removed: if it kills the terminal `homelab` was
 # started from (an Orca terminal, say), the command dies with the old box and
 # image still in place instead of halfway through a rebuild.
 stop_box_processes() {
@@ -96,8 +116,8 @@ app_description() {
 }
 
 # A container-less host-only app: 'host-only' marker + an install.sh and NO
-# Dockerfile of any kind. `tools setup` runs install.sh on the host and skips the
-# whole build/create/export/box lifecycle; `tools rm` runs install.sh uninstall.
+# Dockerfile of any kind. `homelab setup` runs install.sh on the host and skips the
+# whole build/create/export/box lifecycle; `homelab rm` runs install.sh uninstall.
 is_hostonly_installer() {
     local app="$1"
     [[ -f "$APPS_DIR/$app/host-only" && -f "$APPS_DIR/$app/install.sh" \
@@ -107,7 +127,7 @@ is_hostonly_installer() {
 }
 
 # What an app leaves on the host outside its box, as absolute paths, read from
-# apps/<app>/host-paths for `tools rm` to delete. The last component of each
+# apps/<app>/host-paths for `homelab rm` to delete. The last component of each
 # entry must contain the app's name, so a slip cannot delete something shared
 # like ~/.local/share. Fails on the first bad entry.
 host_paths() {
@@ -198,9 +218,9 @@ desktop_escape() {
     printf '%s' "${s//$'\n'/\\n}"
 }
 
-# Where an exported entry's icon is kept: outside the linux-tools tree, because
-# in a release install that tree is versions/<ver>/, which a later `tools update`
-# prunes. `tools rm` deletes these by the same <box>-<name> prefix.
+# Where an exported entry's icon is kept: outside the homelab tree, because
+# in a release install that tree is versions/<ver>/, which a later `homelab update`
+# prunes. `homelab rm` deletes these by the same <box>-<name> prefix.
 stable_icon_path() {  # stable_icon_path <box> <name> <png|svg>
     local dir="$HOME/.local/share/icons/hicolor/256x256/apps"
     [[ "$3" == svg ]] && dir="$HOME/.local/share/icons/hicolor/scalable/apps"

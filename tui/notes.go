@@ -54,8 +54,8 @@ func notesMarkdown(a App, upd *appUpdate) string {
 		if !a.HasImage {
 			b.WriteString("Not installed.\n")
 		} else {
-			b.WriteString("The installed version is unknown: this image was built before linux-tools " +
-				"recorded installed releases. It is recorded on the next `tools setup " + a.Name + "`.\n")
+			b.WriteString("The installed version is unknown: this image was built before homelab " +
+				"recorded installed releases. It is recorded on the next `homelab setup " + a.Name + "`.\n")
 		}
 		return b.String()
 	case upd == nil:
@@ -82,7 +82,7 @@ func notesMarkdown(a App, upd *appUpdate) string {
 		}
 	case updAvailable:
 		n := len(upd.Newer)
-		fmt.Fprintf(&b, "# %s %s → %s\n\n%d newer release%s%s. Install with `tools setup %s`.\n",
+		fmt.Fprintf(&b, "# %s %s → %s\n\n%d newer release%s%s. Install with `homelab setup %s`.\n",
 			a.Name, upd.Installed, upd.Latest, n, plural(n), built, a.Name)
 		for _, r := range upd.Newer {
 			writeRelease(&b, r)

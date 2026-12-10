@@ -3,8 +3,22 @@
 set -euo pipefail
 ROOT=''
 
-config_path() { echo "$ROOT/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf"; }
-state_path() { echo "$ROOT/var/lib/linux-tools/gpu-unlock"; }
+config_path() { echo "$ROOT/etc/modprobe.d/zz-homelab-gpu-unlock.conf"; }
+legacy_config_path() { echo "$ROOT/etc/modprobe.d/zz-linux-tools-gpu-unlock.conf"; }
+state_path() { echo "$ROOT/var/lib/homelab/gpu-unlock"; }
+legacy_state_path() { echo "$ROOT/var/lib/linux-tools/gpu-unlock"; }
+effective_config_path() {
+    if [[ -f "$(config_path)" ]]; then config_path
+    elif [[ -f "$(legacy_config_path)" ]]; then legacy_config_path
+    else config_path
+    fi
+}
+effective_state_path() {
+    if [[ -d "$(state_path)/kernels" ]]; then state_path
+    elif [[ -d "$(legacy_state_path)/kernels" ]]; then legacy_state_path
+    else state_path
+    fi
+}
 fail() { echo "ERROR: $*" >&2; return 1; }
 valid_kernel() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]*$ ]]; }
 valid_targets() {
@@ -22,7 +36,7 @@ check_conflicts() {
         fail 'Remove the previous gpu-unlock-dkms and gpu-unlock-firmware packages before using this container-built installation.'
         return 1
     fi
-    if [[ -d "$ROOT/usr/lib/firmware/gpu-unlock" && ! -d "$(state_path)/kernels" ]]; then
+    if [[ -d "$ROOT/usr/lib/firmware/gpu-unlock" && ! -d "$(effective_state_path)/kernels" ]]; then
         fail 'Existing gpu-unlock firmware is not owned by this installation; remove the previous installation first.'
         return 1
     fi
@@ -82,8 +96,8 @@ validate_tool() {
 select_initramfs_tool() {
     local requested="${1:-auto}" tool config generator='' limine candidates=()
     if [[ "$requested" != auto ]]; then validate_tool "$requested"; return; fi
-    if [[ -f "$(state_path)/initramfs-tool" ]]; then
-        validate_tool "$(cat "$(state_path)/initramfs-tool")"
+    if [[ -f "$(effective_state_path)/initramfs-tool" ]]; then
+        validate_tool "$(cat "$(effective_state_path)/initramfs-tool")"
         return
     fi
     limine="$(configured_limine_backend)"
@@ -114,10 +128,107 @@ select_initramfs_tool() {
 }
 
 initramfs_tool() {
-    [[ -f "$(state_path)/initramfs-tool" ]] || {
+    local state
+    state="$(effective_state_path)"
+    [[ -f "$state/initramfs-tool" ]] || {
         fail 'No initramfs backend recorded. Reinstall with gpu_unlock install --initramfs TOOL.'; return 1;
     }
-    validate_tool "$(cat "$(state_path)/initramfs-tool")"
+    validate_tool "$(cat "$state/initramfs-tool")"
+}
+
+migrate_legacy_file() {
+    local legacy="$1" destination="$2" mode="$3" rewrite="${4:-no}"
+    [[ -f "$legacy" && ! -L "$legacy" ]] || return 0
+    if [[ ! -f "$destination" ]]; then
+        mkdir -p "${destination%/*}"
+        if [[ "$rewrite" == yes ]]; then
+            sed 's|/etc/modprobe\.d/zz-linux-tools-gpu-unlock\.conf|/etc/modprobe.d/zz-homelab-gpu-unlock.conf|g' \
+                "$legacy" > "$destination.new"
+            chown 0:0 "$destination.new"
+            chmod "$mode" "$destination.new"
+            mv -f "$destination.new" "$destination"
+            rm -f "$legacy"
+        else
+            mv -f "$legacy" "$destination"
+            chown 0:0 "$destination"
+            chmod "$mode" "$destination"
+        fi
+    else
+        rm -f "$legacy"
+    fi
+}
+
+migrate_legacy_host() {
+    local state legacy_state marker kernel legacy_mod new_mod legacy_dracut new_dracut
+    state="$(state_path)"
+    legacy_state="$(legacy_state_path)"
+    [[ -d "$legacy_state" && ! -L "$legacy_state" ]] || return 0
+
+    install -d -o 0 -g 0 -m 755 "$state" "$state/kernels"
+    for marker in "$legacy_state"/kernels/*; do
+        [[ -f "$marker" && ! -L "$marker" ]] || continue
+        kernel="${marker##*/}"
+        if [[ ! -f "$state/kernels/$kernel" ]]; then
+            mv -f "$marker" "$state/kernels/$kernel"
+            chown 0:0 "$state/kernels/$kernel"
+            chmod 644 "$state/kernels/$kernel"
+        else
+            rm -f "$marker"
+        fi
+    done
+    if [[ -f "$legacy_state/initramfs-tool" && ! -L "$legacy_state/initramfs-tool" ]]; then
+        if [[ ! -f "$state/initramfs-tool" ]]; then
+            mv -f "$legacy_state/initramfs-tool" "$state/initramfs-tool"
+            chown 0:0 "$state/initramfs-tool"
+            chmod 644 "$state/initramfs-tool"
+        else
+            rm -f "$legacy_state/initramfs-tool"
+        fi
+    fi
+    rm -rf "$legacy_state"
+    rmdir "$ROOT/var/lib/linux-tools" 2>/dev/null || true
+
+    migrate_legacy_file "$(legacy_config_path)" "$(config_path)" 644
+    migrate_legacy_file "$ROOT/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf" \
+        "$ROOT/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf" 644 yes
+    migrate_legacy_file "$ROOT/etc/initramfs-tools/hooks/linux-tools-gpu-unlock" \
+        "$ROOT/etc/initramfs-tools/hooks/homelab-gpu-unlock" 755 yes
+    migrate_legacy_file "$ROOT/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock" \
+        "$ROOT/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock" 755
+
+    legacy_dracut="$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock"
+    new_dracut="$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock"
+    if [[ -d "$legacy_dracut" && ! -L "$legacy_dracut" ]]; then
+        if [[ ! -d "$new_dracut" ]]; then
+            mv -T -- "$legacy_dracut" "$new_dracut"
+            if [[ -f "$new_dracut/module-setup.sh" && ! -L "$new_dracut/module-setup.sh" ]]; then
+                sed 's|/etc/modprobe\.d/zz-linux-tools-gpu-unlock\.conf|/etc/modprobe.d/zz-homelab-gpu-unlock.conf|g' \
+                    "$new_dracut/module-setup.sh" > "$new_dracut/module-setup.sh.new"
+                chown 0:0 "$new_dracut/module-setup.sh.new"
+                chmod 755 "$new_dracut/module-setup.sh.new"
+                mv -f "$new_dracut/module-setup.sh.new" "$new_dracut/module-setup.sh"
+            fi
+        else
+            rm -rf "$legacy_dracut"
+        fi
+    fi
+
+    for marker in "$state"/kernels/*; do
+        [[ -f "$marker" ]] || continue
+        kernel="${marker##*/}"
+        legacy_mod="$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock"
+        new_mod="$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock"
+        if [[ -d "$legacy_mod" && ! -L "$legacy_mod" ]]; then
+            if [[ ! -f "$new_mod/gpu_unlock.ko" && -f "$legacy_mod/gpu_unlock.ko" && ! -L "$legacy_mod/gpu_unlock.ko" ]]; then
+                install -d -o 0 -g 0 -m 755 "$new_mod"
+                mv -f "$legacy_mod/gpu_unlock.ko" "$new_mod/gpu_unlock.ko"
+                chown 0:0 "$new_mod/gpu_unlock.ko"
+                chmod 644 "$new_mod/gpu_unlock.ko"
+            fi
+            rm -rf "$legacy_mod"
+            [[ ! -d "$ROOT/lib/modules/$kernel" ]] || depmod "$kernel"
+        fi
+    done
 }
 
 install_owned_tree() (
@@ -179,7 +290,7 @@ regenerate() {
 
 next_targets() {
     local config
-    config="$(config_path)"
+    config="$(effective_config_path)"
     if [[ -f "$config" ]]; then sed -n 's/^options gpu_unlock targets=//p' "$config"; fi
 }
 
@@ -197,8 +308,9 @@ set_targets() {
     [[ -z "$targets" ]] || valid_targets "$targets" || { fail 'Use all or comma-separated full PCI addresses, e.g. 0000:21:00.0'; return 1; }
     check_conflicts
     initramfs_tool >/dev/null
+    migrate_legacy_host
     for marker in "$(state_path)"/kernels/*; do
-        if [[ -f "$marker" && -f "$ROOT/lib/modules/${marker##*/}/updates/linux-tools-gpu-unlock/gpu_unlock.ko" ]]; then found=1; fi
+        if [[ -f "$marker" && -f "$ROOT/lib/modules/${marker##*/}/updates/homelab-gpu-unlock/gpu_unlock.ko" ]]; then found=1; fi
     done
     (( found )) || { fail 'Run gpu_unlock install before changing boot settings.'; return 1; }
     previous="$(next_targets)"
@@ -225,14 +337,17 @@ install_host() {
     }
     check_conflicts
     tool="$(select_initramfs_tool "$requested")"
-    state="$(state_path)"
-    config="$(config_path)"
-    install -d -o 0 -g 0 -m 755 "$state" "$state/kernels" "$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock"
-    if [[ -f "$state/initramfs-tool" && "$(cat "$state/initramfs-tool")" != "$tool" ]]; then
+    local existing_state
+    existing_state="$(effective_state_path)"
+    if [[ -f "$existing_state/initramfs-tool" && "$(cat "$existing_state/initramfs-tool")" != "$tool" ]]; then
         fail 'Backend differs from the installed integration. Uninstall first, then install with the new --initramfs value.'
         return 1
     fi
-    install -o 0 -g 0 -m 644 "$work/module/gpu_unlock.ko" "$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock/gpu_unlock.ko"
+    migrate_legacy_host
+    state="$(state_path)"
+    config="$(config_path)"
+    install -d -o 0 -g 0 -m 755 "$state" "$state/kernels" "$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock"
+    install -o 0 -g 0 -m 644 "$work/module/gpu_unlock.ko" "$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock/gpu_unlock.ko"
     firmware="$ROOT/usr/lib/firmware/gpu-unlock"
     # Shared parents are existing system directories; their owner/mode stays put.
     mkdir -p "$ROOT/usr/lib/firmware" "$ROOT/usr/share/licenses"
@@ -242,18 +357,18 @@ install_host() {
     [[ -f "$config" ]] || write_targets ''
     case "$tool" in
         mkinitcpio)
-            install -D -o 0 -g 0 -m644 "$work/boot/mkinitcpio.conf" "$ROOT/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf"
+            install -D -o 0 -g 0 -m644 "$work/boot/mkinitcpio.conf" "$ROOT/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf"
             ;;
         update-initramfs)
-            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-hook" "$ROOT/etc/initramfs-tools/hooks/linux-tools-gpu-unlock"
-            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-load" "$ROOT/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock"
+            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-hook" "$ROOT/etc/initramfs-tools/hooks/homelab-gpu-unlock"
+            install -D -o 0 -g 0 -m755 "$work/boot/initramfs-load" "$ROOT/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock"
             ;;
         dracut)
             # check() includes it automatically only for kernels with our
             # module. Forcing add_dracutmodules would break new-kernel image
             # generation before that kernel has a container build.
-            install -d -o 0 -g 0 -m755 "$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock"
-            install -o 0 -g 0 -m755 "$work/boot/dracut/"*.sh "$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock/"
+            install -d -o 0 -g 0 -m755 "$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock"
+            install -o 0 -g 0 -m755 "$work/boot/dracut/"*.sh "$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock/"
             ;;
     esac
     printf '6081407b312aa3139a2bed62bdda354f4ffddc1d\n' > "$state/kernels/$kernel"
@@ -267,13 +382,14 @@ install_host() {
 }
 
 status_host() {
-    local targets marker current limine
+    local targets marker current limine state
+    state="$(effective_state_path)"
     targets="$(next_targets)"
     echo "Next-boot request: ${targets:-OFF}"
     limine="$(configured_limine_backend)"
     [[ -z "$limine" ]] || echo "Active Limine backend: $limine"
-    if [[ -f "$(state_path)/initramfs-tool" ]]; then
-        echo "Initramfs backend: $(cat "$(state_path)/initramfs-tool")"
+    if [[ -f "$state/initramfs-tool" ]]; then
+        echo "Initramfs backend: $(cat "$state/initramfs-tool")"
     else
         echo 'Initramfs backend: not recorded; next-boot integration is unverified.'
     fi
@@ -285,28 +401,29 @@ status_host() {
         echo 'Current boot: module not loaded.'
     fi
     echo 'Installed kernel builds:'
-    for marker in "$(state_path)"/kernels/*; do [[ ! -f "$marker" ]] || echo "  ${marker##*/}"; done
+    for marker in "$state"/kernels/*; do [[ ! -f "$marker" ]] || echo "  ${marker##*/}"; done
     echo 'Kernel log (look for unlocked / successful handoff for each selected GPU):'
     journalctl -k -b --no-pager -n 30 --grep=gpu_unlock || true
 }
 
 uninstall_host() {
     local marker kernel tool
-    [[ -d "$(state_path)/kernels" ]] || { fail 'No managed host installation found'; return 1; }
+    [[ -d "$(effective_state_path)/kernels" ]] || { fail 'No managed host installation found'; return 1; }
     tool="$(select_initramfs_tool "${1:-auto}")"
+    migrate_legacy_host
     printf '%s\n' "$tool" > "$(state_path)/initramfs-tool"
     chown 0:0 "$(state_path)/initramfs-tool"
     chmod 644 "$(state_path)/initramfs-tool"
     # Remove only paths owned by this integration, keeping markers until images
     # have been rebuilt for every managed kernel.
-    rm -f "$(config_path)" "$ROOT/etc/mkinitcpio.conf.d/zz-linux-tools-gpu-unlock.conf" \
-        "$ROOT/etc/initramfs-tools/hooks/linux-tools-gpu-unlock" \
-        "$ROOT/etc/initramfs-tools/scripts/init-top/linux-tools-gpu-unlock"
-    rm -rf "$ROOT/usr/lib/dracut/modules.d/01linux-tools-gpu-unlock"
+    rm -f "$(config_path)" "$ROOT/etc/mkinitcpio.conf.d/zz-homelab-gpu-unlock.conf" \
+        "$ROOT/etc/initramfs-tools/hooks/homelab-gpu-unlock" \
+        "$ROOT/etc/initramfs-tools/scripts/init-top/homelab-gpu-unlock"
+    rm -rf "$ROOT/usr/lib/dracut/modules.d/01homelab-gpu-unlock"
     for marker in "$(state_path)"/kernels/*; do
         [[ -f "$marker" ]] || continue
         kernel="${marker##*/}"
-        rm -rf "$ROOT/lib/modules/$kernel/updates/linux-tools-gpu-unlock"
+        rm -rf "$ROOT/lib/modules/$kernel/updates/homelab-gpu-unlock"
         [[ ! -d "$ROOT/lib/modules/$kernel" ]] || depmod "$kernel"
     done
     # Other installations may still use this firmware; removing our module and

@@ -35,7 +35,7 @@ Usage: $0 [command] [app] [KEY=value ...]
   (no args)        Launch the dashboard
 
 Commands:
-  install          Symlink as 'tools' in ~/.local/bin + set up completion
+  install          Symlink as 'homelab' in ~/.local/bin + set up completion
                      --dev            take the command over from a release install
                      --no-modify-rc   do not touch ~/.bashrc or the zsh fragment
   update           Update this installation in place
@@ -54,8 +54,8 @@ Commands:
   help   <app>     Show an app's parameters
 
 setup, build and create take an app's parameters as KEY=value, e.g.
-  tools setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.3.39
-A parameter left out takes its default; 'tools help <app>' lists them.
+  homelab setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.3.39
+A parameter left out takes its default; 'homelab help <app>' lists them.
 
 Available apps: ${apps:-none}
 EOF
@@ -104,20 +104,20 @@ elif [[ -f /run/.containerenv || -f /.dockerenv ]]; then
 fi
 
 # Answers to the app's wizard pages come from exactly one place: the
-# dashboard's state file (LT_SKIP_WIZARD, set by tui/ once it has asked
+# dashboard's state file (HL_SKIP_WIZARD, set by tui/ once it has asked
 # everything) or KEY=value arguments. With neither, every page takes its
-# default, which is the plain scripted `tools setup <app>`.
+# default, which is the plain scripted `homelab setup <app>`.
 load_answers() {  # load_answers <action> [KEY=value...]
-    if [[ -n "${LT_SKIP_WIZARD:-}" ]]; then
+    if [[ -n "${HL_SKIP_WIZARD:-}" ]]; then
         if [[ $# -gt 1 ]]; then
-            echo "Error: KEY=value parameters cannot be combined with LT_SKIP_WIZARD." >&2
+            echo "Error: KEY=value parameters cannot be combined with HL_SKIP_WIZARD." >&2
             exit 1
         fi
         wizard_require_state "$app" || exit 1
     elif [[ $# -gt 1 ]]; then
         wizard_from_args "$app" "$@" || exit 1
     else
-        # No-op unless LT_WIZARD_STATE names a file, as it has always been.
+        # No-op unless HL_WIZARD_STATE names a file, as it has always been.
         wizard_load_state "$app"
     fi
 }

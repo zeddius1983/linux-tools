@@ -8,8 +8,8 @@
 # fail to start). It also suppresses the toolkit's
 # `disable-device-node-modification` hook, which fails under distrobox.
 #
-# Invoked by `tools setup nvidia-cdi-service` (runs on the host, so sudo has a
-# real TTY). `tools rm nvidia-cdi-service` calls `install.sh uninstall`.
+# Invoked by `homelab setup nvidia-cdi-service` (runs on the host, so sudo has a
+# real TTY). `homelab rm nvidia-cdi-service` calls `install.sh uninstall`.
 #
 set -euo pipefail
 

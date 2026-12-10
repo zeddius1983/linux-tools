@@ -20,7 +20,7 @@ cd "$repo_root"
 
 out_dir="docs/images"
 real_home="$HOME"
-tui_bin="tui/tools-tui"
+tui_bin="tui/homelab-tui"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -53,7 +53,7 @@ host_run() {
     fi
 }
 
-host_run "$repo_root/tools.sh" build-tui
+host_run "$repo_root/homelab.sh" build-tui
 [[ -x "$tui_bin" ]] || {
     echo "no dashboard binary at $tui_bin, and it could not be built" >&2
     exit 1

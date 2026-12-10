@@ -20,15 +20,15 @@ ICDs.
 ## Install
 
 ```bash
-tools setup memtest_vulkan
+homelab setup memtest_vulkan
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help memtest_vulkan` lists the parameters
+nothing and runs straight through. `homelab help memtest_vulkan` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup memtest_vulkan MEMTEST_GPU=nvidia
+homelab setup memtest_vulkan MEMTEST_GPU=nvidia
 ```
 
 Setup asks which GPU passthrough to use:
@@ -38,7 +38,7 @@ Setup asks which GPU passthrough to use:
 | **AMD / Intel** (default) | No extra flags — the `/dev/dri` access Distrobox gives every box is enough | none |
 | **NVIDIA (CDI)** | Adds `--device nvidia.com/gpu=all` so the host driver's Vulkan ICD is injected | `/etc/cdi/nvidia.yaml` (below) |
 
-Run non-interactively (scripts, `LT_SKIP_WIZARD`) and you get the **AMD / Intel**
+Run non-interactively (scripts, `HL_SKIP_WIZARD`) and you get the **AMD / Intel**
 default, which works on every host.
 
 The flag cannot simply be applied unconditionally: on a host with no CDI spec,

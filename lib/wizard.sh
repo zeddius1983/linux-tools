@@ -4,13 +4,13 @@
 # the answers come from one of two front-ends.
 #
 #   - The dashboard (tui/) asks the pages natively and hands the answers over in
-#     a state file (LT_SKIP_WIZARD + LT_WIZARD_STATE, see wizard_load_state).
+#     a state file (HL_SKIP_WIZARD + HL_WIZARD_STATE, see wizard_load_state).
 #   - The command line takes them as KEY=value arguments, one per page:
-#         tools setup comfyui COMFY_GPU=amd COMFY_REF=v0.3.39
+#         homelab setup comfyui COMFY_GPU=amd COMFY_REF=v0.3.39
 #     wizard_from_args turns those into the same answers a state file carries,
-#     and `tools help <app>` (wizard_help) lists an app's parameters.
+#     and `homelab help <app>` (wizard_help) lists an app's parameters.
 #
-# A page given no answer takes its build default, so a plain `tools setup <app>`
+# A page given no answer takes its build default, so a plain `homelab setup <app>`
 # behaves exactly as a scripted install always has.
 #
 # File format: line1=title  line2=prompt  line3=applicable actions (csv or *)
@@ -86,8 +86,8 @@ BUILD_ARGS=""
 VARIANT=""
 
 # --- Go front-end bridge -----------------------------------------------------
-# tools-tui (see tui/) collects every answer up front and writes a flat
-# KEY=value state file, then execs this script with LT_WIZARD_STATE pointing at
+# homelab-tui (see tui/) collects every answer up front and writes a flat
+# KEY=value state file, then execs this script with HL_WIZARD_STATE pointing at
 # it. Rather than teaching each consumer a second code path, the file is
 # re-hydrated into _WIZARD_SELECTIONS so everything downstream — the apply
 # handlers, wizard_build_args, wizard_create_variant — works unchanged.
@@ -98,7 +98,7 @@ VARIANT=""
 # way Go does, rather than trying to decode the variable name.
 #
 # A missing or unset state file is not an error: it is the normal
-# non-interactive path (`tools setup <app>` from a script), which must keep
+# non-interactive path (`homelab setup <app>` from a script), which must keep
 # taking build defaults exactly as before.
 _wizard_var_suffix() {
     local s="$1"
@@ -106,16 +106,16 @@ _wizard_var_suffix() {
 }
 
 # Load the state file, refusing to continue when one was promised but cannot be
-# read. LT_SKIP_WIZARD says a front-end has already asked every question, so a
+# read. HL_SKIP_WIZARD says a front-end has already asked every question, so a
 # missing or unreadable file is not "no answers" — it is answers that were lost.
 # Carrying on would remove and rebuild the app while discarding the build args,
 # runtime variant and package selections the user just chose.
 wizard_require_state() {
     local app="$1"
     wizard_load_state "$app"
-    if [[ -n "${LT_SKIP_WIZARD:-}" && $_WIZARD_STATE_LOADED -ne 1 ]]; then
-        echo "Error: LT_SKIP_WIZARD is set but no wizard state could be loaded from" >&2
-        echo "       '${LT_WIZARD_STATE:-<unset>}'. Refusing to continue: the run would" >&2
+    if [[ -n "${HL_SKIP_WIZARD:-}" && $_WIZARD_STATE_LOADED -ne 1 ]]; then
+        echo "Error: HL_SKIP_WIZARD is set but no wizard state could be loaded from" >&2
+        echo "       '${HL_WIZARD_STATE:-<unset>}'. Refusing to continue: the run would" >&2
         echo "       silently ignore every selection made in the front-end." >&2
         return 1
     fi
@@ -124,10 +124,10 @@ wizard_require_state() {
 
 wizard_load_state() {
     local app="$1"
-    [[ -n "${LT_WIZARD_STATE:-}" && -f "${LT_WIZARD_STATE}" ]] || return 0
+    [[ -n "${HL_WIZARD_STATE:-}" && -f "${HL_WIZARD_STATE}" ]] || return 0
 
     # shellcheck disable=SC1090
-    source "$LT_WIZARD_STATE"
+    source "$HL_WIZARD_STATE"
     _WIZARD_STATE_LOADED=1
 
     local page fname pagename varname
@@ -243,7 +243,7 @@ wizard_from_args() {  # wizard_from_args <app> <action> [KEY=value...]
     for kv in "$@"; do
         key="${kv%%=*}"
         if [[ "$kv" != *=* || ! "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-            echo "Error: '$kv' is not a KEY=value parameter. See: tools help $app" >&2
+            echo "Error: '$kv' is not a KEY=value parameter. See: homelab help $app" >&2
             return 1
         fi
         if [[ -n "${given[$key]+set}" ]]; then
@@ -298,7 +298,7 @@ wizard_from_args() {  # wizard_from_args <app> <action> [KEY=value...]
 
     for key in "${!given[@]}"; do
         if [[ -z "${used[$key]:-}" ]]; then
-            echo "Error: '$app' has no parameter '$key'. See: tools help $app" >&2
+            echo "Error: '$app' has no parameter '$key'. See: homelab help $app" >&2
             return 1
         fi
     done
@@ -307,7 +307,7 @@ wizard_from_args() {  # wizard_from_args <app> <action> [KEY=value...]
 }
 
 # The values a .buildarg page offers, as the dashboard would list them. Network
-# backed (items-cmd, or the releases| repo), so it is only used by `tools help`,
+# backed (items-cmd, or the releases| repo), so it is only used by `homelab help`,
 # never to validate an argument; failures just leave the list empty.
 _wizard_buildarg_values() {
     local page="$1" items_cmd rel_val rel_repo rel_count tag_match per_page
@@ -337,16 +337,16 @@ _wizard_arg_default() {  # _wizard_arg_default <app> <ARG>
         | head -1 | cut -d= -f2-
 }
 
-# `tools help <app>`: the app's parameters, their choices and defaults.
+# `homelab help <app>`: the app's parameters, their choices and defaults.
 wizard_help() {
     local app="$1"
     if ! _wizard_has_pages "$app"; then
-        echo "Usage: tools setup $app"
+        echo "Usage: homelab setup $app"
         echo
         echo "'$app' takes no parameters."
         return 0
     fi
-    echo "Usage: tools setup $app [KEY=value ...]"
+    echo "Usage: homelab setup $app [KEY=value ...]"
     echo
     echo "Every parameter is optional; a parameter left out takes its default."
     local -A shown=()

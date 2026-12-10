@@ -18,14 +18,14 @@ a rootless box cannot read the per-process data of anything outside it (see
 ## Install
 
 ```bash
-tools setup gputaskman
+homelab setup gputaskman
 ```
 
 Setup asks which release to install. It can also be given on the command line;
-left out, it takes the newest release. `tools help gputaskman` lists the choices:
+left out, it takes the newest release. `homelab help gputaskman` lists the choices:
 
 ```bash
-tools setup gputaskman GPUTASKMAN_RELEASE=v0.3.5
+homelab setup gputaskman GPUTASKMAN_RELEASE=v0.3.5
 ```
 
 The host needs the `flatpak` package, as every `distrobox-host-exec` app does.
@@ -67,8 +67,8 @@ an empty process table.
 |---|---|
 | `~/.local/share/gputaskman/<release>/` | The copy that runs on the host, about 40 MB. A new release replaces it the next time it runs. |
 
-`tools rm gputaskman` removes the box, its shortcuts and this directory. It keeps
-the image; `podman rmi linux-tools/gputaskman:latest` removes that too.
+`homelab rm gputaskman` removes the box, its shortcuts and this directory. It keeps
+the image; `podman rmi homelab/gputaskman:latest` removes that too.
 
 ## Notes
 

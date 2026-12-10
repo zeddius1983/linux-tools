@@ -38,6 +38,6 @@ before="$(find "$install" "$launch" -type f -exec sha256sum {} + | sort)"
 HOME="$work" XDG_DATA_HOME='' XDG_STATE_HOME='' "$here/strata-config-migrate"
 after="$(find "$install" "$launch" -type f -exec sha256sum {} + | sort)"
 [[ "$before" == "$after" ]]
-! find "$install" "$launch" -name '*.linux-tools.tmp.*' -print -quit | grep -q .
+! find "$install" "$launch" -name '*.homelab.tmp.*' -print -quit | grep -q .
 
 echo 'strata config migration: ok'

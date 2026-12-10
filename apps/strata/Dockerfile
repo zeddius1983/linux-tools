@@ -7,7 +7,7 @@
 # The GPU engine is NOT baked in: the first `strata launch` (or
 # `strata update`) downloads the signed engine package for the detected card
 # into ~/.local/share/strata/components, which is in the shared $HOME, so it
-# survives `tools setup` rebuilds and is chosen per machine (hip-halo on a
+# survives `homelab setup` rebuilds and is chosen per machine (hip-halo on a
 # Strix Halo, rx9070 / rx7900 on Radeon cards, cuda13 / cuda12 on NVIDIA).
 #
 # Build arg from the setup wizard:
@@ -19,7 +19,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -39,7 +39,7 @@ RUN apt-get update \
 # Release to install. "latest" follows GitHub's latest release; a tag pins
 # the feed to that release's folder, so install.sh fetches that release's
 # install-manifest.txt and checks it against that release's signed feed.
-# CACHE_BUST is passed fresh by tools.sh on every build so "latest" is
+# CACHE_BUST is passed fresh by homelab.sh on every build so "latest" is
 # re-resolved instead of reusing a cached layer.
 ARG CACHE_BUST=0
 ARG STRATA_REF=latest
@@ -60,9 +60,9 @@ RUN set -e; \
 # The release actually installed, as the picker writes it ("v0.2.9"), for the
 # dashboard's update check; read back by record_install (lib/commands.sh).
 # `strata --version` prints "strata 0.2.4.2 (build ...; python ...)".
-RUN mkdir -p /usr/share/linux-tools \
+RUN mkdir -p /usr/share/homelab \
     && v="$(/opt/strata/terminal/current/bin/strata --version | awk '{ print $2; exit }')" \
-    && test -n "$v" && echo "v$v" > /usr/share/linux-tools/release
+    && test -n "$v" && echo "v$v" > /usr/share/homelab/release
 
 # Wrappers must live in /usr/bin: `command -pv` (used by the bin:/desktop:
 # exports) does not search /usr/local/bin.

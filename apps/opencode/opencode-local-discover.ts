@@ -173,7 +173,7 @@ async function scan(previous: Server[]) {
 }
 
 export default Plugin.define({
-  id: "linux-tools.local-discover",
+  id: "homelab.local-discover",
   async setup(ctx) {
     let servers = await scan([])
 

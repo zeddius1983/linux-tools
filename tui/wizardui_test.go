@@ -223,7 +223,7 @@ func TestWheelScrollsPaneUnderPointer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(apps, appsDir, "tools", true)
+	m := newModel(apps, appsDir, "homelab", true)
 	m.w, m.h = 120, 30
 	// A README long enough to have somewhere to scroll to.
 	m.selectApp("dev-toolbox")
@@ -256,7 +256,7 @@ func TestWheelBurstIsOneRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(apps, appsDir, "tools", true)
+	m := newModel(apps, appsDir, "homelab", true)
 	m.w, m.h = 120, 30
 
 	down := tea.MouseWheelMsg{X: 2, Button: tea.MouseWheelDown}
@@ -284,7 +284,7 @@ func TestWheelBurstIsOneRow(t *testing.T) {
 // items-cmd takes seconds. Cancelling one wizard and opening another before it
 // returns must not put the first app's releases into the second app's page.
 func TestStaleItemsAreIgnored(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 
 	m.wiz, _ = newWizardSession(testApp(t, "fastflowlm"), "setup", t.TempDir())
 	stale := m.wiz.id
@@ -308,7 +308,7 @@ func TestStaleItemsAreIgnored(t *testing.T) {
 // A wizard page must never draw more rows than the screen has: shell-toolbox
 // ships 18 items, which would push the footer off a 24-line terminal.
 func TestWizardPageFitsTheScreen(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 100, 24
 	m.wiz, _ = newWizardSession(testApp(t, "shell-toolbox"), "setup", t.TempDir())
 	if len(m.wiz.page().items) < 18 {
@@ -336,7 +336,7 @@ func TestPanelHiddenWhenNarrow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(apps, appsDir, "tools", true)
+	m := newModel(apps, appsDir, "homelab", true)
 	m.h = 24
 
 	m.w = minTableWidth + dividerWidth + minPanelWidth
@@ -378,7 +378,7 @@ func TestStatusClearsOnNextKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(apps, appsDir, "tools", true)
+	m := newModel(apps, appsDir, "homelab", true)
 	m.status, m.statusErr = "setup comfyui finished", false
 
 	m.onKey(keyPress("j"))
@@ -394,7 +394,7 @@ func TestEnterOpensSetup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := newModel(apps, appsDir, "tools", true)
+	m := newModel(apps, appsDir, "homelab", true)
 
 	m.selectApp("dev-toolbox")
 	m.onKey(keyPress("enter"))
@@ -432,9 +432,9 @@ func TestEnterOpensSetup(t *testing.T) {
 }
 
 // A confirmation with no answers behind it hands bash nothing: no state file,
-// so the run is an ordinary `tools setup <app>`.
+// so the run is an ordinary `homelab setup <app>`.
 func TestConfirmOnlyRunNeedsNoStateFile(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.wiz = &wizardSession{app: App{Name: "comfyui"}, action: "setup", stage: stageConfirm}
 
 	m.runWizardAction()
@@ -446,7 +446,7 @@ func TestConfirmOnlyRunNeedsNoStateFile(t *testing.T) {
 // Key handling: toggling, all/none, advancing to the review screen and backing
 // out of the wizard entirely.
 func TestWizardKeys(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.wiz, _ = newWizardSession(testApp(t, "dev-toolbox"), "setup", t.TempDir())
 	p := m.wiz.page()
 
@@ -491,7 +491,7 @@ func TestWizardKeys(t *testing.T) {
 // Enter commits the highlighted row on a single-choice page: requiring Space
 // first is a trap when the highlight already reads as the selection.
 func TestWizardEnterCommitsRadio(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.wiz, _ = newWizardSession(testApp(t, "lmstudio"), "setup", t.TempDir())
 
 	m.wizardKey("j")
@@ -507,7 +507,7 @@ func TestWizardEnterCommitsRadio(t *testing.T) {
 // A page still resolving its items holds Enter, so a run cannot start with a
 // half-collected answer.
 func TestWizardWaitsForLoadingPage(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.wiz, _ = newWizardSession(testApp(t, "fastflowlm"), "setup", t.TempDir())
 
 	m.wizardKey("enter")
@@ -573,7 +573,7 @@ func twoPageSession(t *testing.T) *wizardSession {
 // The highlighted tab must track the page, and Review must light up on the
 // confirmation screen — a tab bar that does not move is worse than none.
 func TestWizardTabsHighlightFollowsStage(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 100, 24
 	m.wiz = twoPageSession(t)
 
@@ -604,7 +604,7 @@ func TestWizardTabsHighlightFollowsStage(t *testing.T) {
 // ←/→ walk the pages and clamp at the ends: this is a linear flow, so wrapping
 // from the first page to the last would skip everything between.
 func TestWizardPageNavigationClamps(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 100, 24
 	m.wiz = twoPageSession(t)
 
@@ -633,7 +633,7 @@ func TestWizardPageNavigationClamps(t *testing.T) {
 // late to help someone who opened the wrong one.
 func TestWizardHeaderNamesTheAction(t *testing.T) {
 	for _, action := range []string{"setup", "build", "create"} {
-		m := newModel([]App{}, appsDir, "tools", true)
+		m := newModel([]App{}, appsDir, "homelab", true)
 		m.w, m.h = 90, 24
 		m.wiz, _ = newWizardSession(testApp(t, "comfyui"), action, t.TempDir())
 		header := strings.SplitN(m.wizardView(), "\n", 2)[0]
@@ -660,7 +660,7 @@ func notesSession(t *testing.T, m *model) {
 // The whole point of naming a repo: the release notes for the highlighted
 // version sit beside the list, in their own pane.
 func TestWizardNotesPaneShowsSelectedRelease(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 110, 30
 	notesSession(t, m)
 
@@ -683,7 +683,7 @@ func TestWizardNotesPaneShowsSelectedRelease(t *testing.T) {
 // A value that is not a release at all — comfyui's "master" — keeps the pane
 // rather than collapsing the layout, and says there is nothing to show.
 func TestWizardNotesPlaceholderForNonRelease(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 110, 30
 	notesSession(t, m)
 	m.wizardKey("end")
@@ -696,7 +696,7 @@ func TestWizardNotesPlaceholderForNonRelease(t *testing.T) {
 // Below a usable width the pane is dropped rather than squeezed: the list is
 // what the page is for, and 20 cells of wrapped markdown is unreadable anyway.
 func TestWizardNotesPaneDroppedWhenNarrow(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.h = 30
 	notesSession(t, m)
 
@@ -722,7 +722,7 @@ func TestWizardNotesPaneDroppedWhenNarrow(t *testing.T) {
 // Notes longer than the pane scroll; the offset belongs to the highlighted
 // version, so moving the cursor starts the next one at its top.
 func TestWizardNotesScrollResetsWithCursor(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 110, 30
 	notesSession(t, m)
 
@@ -744,7 +744,7 @@ func TestWizardNotesScrollResetsWithCursor(t *testing.T) {
 // A release with a long changelog must not push the footer off the screen: the
 // notes pane is clamped to the same row budget as the list beside it.
 func TestWizardNotesPaneFitsTheScreen(t *testing.T) {
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 110, 24
 	notesSession(t, m)
 
@@ -758,7 +758,7 @@ func TestWizardNotesPaneFitsTheScreen(t *testing.T) {
 // two views of one LLAMA_REF step.
 func llamaSession(t *testing.T) *model {
 	t.Helper()
-	m := newModel([]App{}, appsDir, "tools", true)
+	m := newModel([]App{}, appsDir, "homelab", true)
 	m.w, m.h = 100, 24
 	m.wiz, _ = newWizardSession(testApp(t, "llama-cpp"), "setup", t.TempDir())
 	if m.wiz == nil || len(m.wiz.pages) != 3 {
@@ -862,22 +862,22 @@ func containsArg(args []string, want string) bool {
 	return false
 }
 
-// The review screen's command must be one `tools` accepts and that means the
+// The review screen's command must be one `homelab` accepts and that means the
 // same thing: the runtime value (not its label), and an unticked checklist as
 // "none" since the dashboard always answers it.
 func TestSessionCommandLine(t *testing.T) {
 	w, _ := newWizardSession(testApp(t, "lmstudio"), "setup", t.TempDir())
 	w.page().radio = 1
-	if got, want := w.commandLine(), "tools setup lmstudio LMSTUDIO_GPU=nvidia"; got != want {
+	if got, want := w.commandLine(), "homelab setup lmstudio LMSTUDIO_GPU=nvidia"; got != want {
 		t.Errorf("lmstudio: %q, want %q", got, want)
 	}
 
 	w, _ = newWizardSession(testApp(t, "claude-code"), "setup", t.TempDir())
-	if got, want := w.commandLine(), "tools setup claude-code STATUSLINE=none"; got != want {
+	if got, want := w.commandLine(), "homelab setup claude-code STATUSLINE=none"; got != want {
 		t.Errorf("claude-code unticked: %q, want %q", got, want)
 	}
 	w.page().checked[0] = true
-	if got, want := w.commandLine(), "tools setup claude-code STATUSLINE=statusline"; got != want {
+	if got, want := w.commandLine(), "homelab setup claude-code STATUSLINE=statusline"; got != want {
 		t.Errorf("claude-code ticked: %q, want %q", got, want)
 	}
 }

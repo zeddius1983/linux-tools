@@ -139,7 +139,7 @@ elif (( total_cpu < 3 )); then
     echo "         decode. Start playback and run this again."
 elif [[ "$has_flag" == no ]]; then
     echo "VERDICT: software decode. Chrome disabled VA-API (\"detected driver bug\")"
-    echo "         because the flag is missing. Rebuild with 'tools setup chrome',"
+    echo "         because the flag is missing. Rebuild with 'homelab setup chrome',"
     echo "         or add it to ~/.config/chrome-flags.conf inside the box."
 else
     echo "VERDICT: software decode despite the flag. Check 'vainfo' inside the box,"

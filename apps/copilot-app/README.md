@@ -20,7 +20,7 @@ bringing your own key (BYOK) for your own model provider.
 ## Install
 
 ```bash
-tools setup copilot-app
+homelab setup copilot-app
 ```
 
 No wizard and no `create_flags`. The image picks the `x64` or `arm64` package to
@@ -49,7 +49,7 @@ which works from the host and from inside other boxes, so a link clicked in
 while the app is running is handed to the open window.
 
 The handler is written when the app starts, so links open the app only after it
-has been started once since the last `tools setup`.
+has been started once since the last `homelab setup`.
 
 ## Signing in
 
@@ -60,7 +60,7 @@ you have already signed in to Copilot on this machine, it may start signed in.
 ## Updating
 
 ```bash
-tools setup copilot-app
+homelab setup copilot-app
 ```
 
 Every setup downloads the current release, so this is the update path. The
@@ -70,7 +70,7 @@ update it.
 ## Storage
 
 Distrobox shares your host `$HOME`, so the app's state lives where it would on a
-native install and survives `tools setup` rebuilds:
+native install and survives `homelab setup` rebuilds:
 
 | Path | Contents |
 |---|---|
@@ -86,7 +86,7 @@ native install and survives `tools setup` rebuilds:
   files are the same because `$HOME` is shared, but toolchains installed only on
   the host are not available. Install what you need with
   `distrobox enter copilot-app-box -- sudo apt install …`; that lasts until the
-  next `tools setup`.
+  next `homelab setup`.
 - **Sound and voice input** go through the host's PulseAudio/PipeWire. The image
   routes ALSA there, since the app has no audio device in the box otherwise.
 - The `.deb` is ~370 MB, so the image is large and every rebuild re-downloads it.

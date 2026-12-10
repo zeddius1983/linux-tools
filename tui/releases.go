@@ -123,7 +123,7 @@ func ghGet(ctx context.Context, url string, v any) error {
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("User-Agent", "linux-tools-tui")
+	req.Header.Set("User-Agent", "homelab-tui")
 	// Unauthenticated calls are limited to 60/hour per IP, which a few wizard
 	// openings can exhaust on a shared address. A token in the environment is
 	// used when there is one; there is deliberately no prompt for one.

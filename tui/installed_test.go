@@ -174,7 +174,7 @@ func TestTrackUnknown(t *testing.T) {
 func TestLoadInstallRecord(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", dir)
-	rec := filepath.Join(dir, "linux-tools", "installed")
+	rec := filepath.Join(dir, "homelab", "installed")
 	if err := os.MkdirAll(rec, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -194,5 +194,35 @@ func TestLoadInstallRecord(t *testing.T) {
 	}
 	if loadInstallRecord("nope", "c6752e26b706") != nil {
 		t.Error("no record file should be nil")
+	}
+}
+
+func TestLoadInstallRecordLegacyFallback(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", dir)
+	legacy := filepath.Join(dir, "linux-tools", "installed")
+	if err := os.MkdirAll(legacy, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	legacyBody := "RELEASE=0.166.0\nARGS=\nVARIANT=\nIMAGE_ID=38475fac2cfd0000\nBUILT_AT=2026-10-31T20:28:04Z\n"
+	if err := os.WriteFile(filepath.Join(legacy, "codex-cli"), []byte(legacyBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := loadInstallRecord("codex-cli", "38475fac2cfd")
+	if r == nil || r.Release != "0.166.0" {
+		t.Fatalf("legacy fallback failed: got %+v", r)
+	}
+	// A matching homelab record takes precedence over the legacy one.
+	current := filepath.Join(dir, "homelab", "installed")
+	if err := os.MkdirAll(current, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	newBody := "RELEASE=0.167.0\nARGS=\nVARIANT=\nIMAGE_ID=38475fac2cfd0000\nBUILT_AT=2026-11-01T10:00:00Z\n"
+	if err := os.WriteFile(filepath.Join(current, "codex-cli"), []byte(newBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r = loadInstallRecord("codex-cli", "38475fac2cfd")
+	if r == nil || r.Release != "0.167.0" {
+		t.Fatalf("homelab record did not take precedence: got %+v", r)
 	}
 }

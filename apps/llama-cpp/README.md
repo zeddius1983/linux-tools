@@ -13,15 +13,15 @@ Backends are dynamically loaded plugins (`GGML_BACKEND_DL`), so one GPU shows up
 ## Install
 
 ```bash
-tools setup llama-cpp
+homelab setup llama-cpp
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help llama-cpp` lists the parameters
+nothing and runs straight through. `homelab help llama-cpp` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup llama-cpp LLAMA_GPU=cuda12 LLAMA_REF=nightly
+homelab setup llama-cpp LLAMA_GPU=cuda12 LLAMA_REF=nightly
 ```
 
 Run interactively, the wizard asks two questions:
@@ -38,15 +38,15 @@ Run interactively, the wizard asks two questions:
    - **Release** (default view): `latest` (default) or one of the 10 newest `vX.Y.Z` releases. These are upstream's versioned releases, cut every week or two; `latest` resolves to the newest at build time. `--version` reports them as e.g. `version: 0.6.0 (build 11429, …)` — the build number is that of the `b####` tag on the same commit. (`v0.1.0` has no such tag and reports build 0.)
    - **Build**: `nightly` or one of the 10 newest `b####` builds. llama.cpp cuts one for nearly every commit, so `nightly` is effectively `master`. Upstream marks these as pre-releases, hence the label beside them; a few tags never get a GitHub release (a failed CI run) and show no notes.
 
-Both answers are baked in at build time: re-run `tools setup llama-cpp` to switch runtime or release. Models live wherever you keep them in `$HOME`, so they survive the rebuild. `cat /etc/llama-cpp-gpu` inside the box shows which runtime it was built as.
+Both answers are baked in at build time: re-run `homelab setup llama-cpp` to switch runtime or release. Models live wherever you keep them in `$HOME`, so they survive the rebuild. `cat /etc/llama-cpp-gpu` inside the box shows which runtime it was built as.
 
 Build time: ~10–20 minutes (ROCm/HIP or CUDA kernels compiled for every supported GPU architecture).
 
-This app used to be called `llama-cpp-rocm`. The first `tools setup llama-cpp` removes the old `llama-cpp-rocm-box` and its image; the exported command names are unchanged.
+This app used to be called `llama-cpp-rocm`. The first `homelab setup llama-cpp` removes the old `llama-cpp-rocm-box` and its image; the exported command names are unchanged.
 
 ### Non-interactive install
 
-With no wizard (a scripted `tools setup llama-cpp`, or a non-tty shell) you get **ROCm 7.2 at `latest`** (the newest `vX.Y.Z` release). To pin either answer, hand `tools` a wizard state file:
+With no wizard (a scripted `homelab setup llama-cpp`, or a non-tty shell) you get **ROCm 7.2 at `latest`** (the newest `vX.Y.Z` release). To pin either answer, hand `homelab` a wizard state file:
 
 ```bash
 cat > /tmp/llama-cpp.state <<'EOF'
@@ -56,7 +56,7 @@ BUILD_ARGS="--build-arg LLAMA_GPU=cuda12 --build-arg LLAMA_REF=v0.6.0"
 VARIANT="cuda12"
 EOF
 
-LT_SKIP_WIZARD=1 LT_WIZARD_STATE=/tmp/llama-cpp.state tools setup llama-cpp
+HL_SKIP_WIZARD=1 HL_WIZARD_STATE=/tmp/llama-cpp.state homelab setup llama-cpp
 ```
 
 `LLAMA_REF` takes `latest` (newest `vX.Y.Z`), `nightly` (newest `b####`), or a specific `vX.Y.Z` or `b####` tag. `BUILD_ARGS` and `VARIANT` must agree: `LLAMA_GPU` picks the image, `VARIANT` picks `create_flags.<variant>`. A CUDA image created with the default (AMD) flags has no GPU at all. `rocm10` has no flags file of its own and uses the default `create_flags`, same as `rocm`.
@@ -71,7 +71,7 @@ The CUDA variant exposes the GPU with `--device nvidia.com/gpu=all`, which needs
 sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
 ```
 
-Without it, `tools setup` fails at container-create time with podman's `no such device nvidia.com/gpu=all`. The CUDA 12.8 build needs host driver **≥ 570**. Do **not** use `distrobox create --nvidia` — see [`apps/lmstudio/README.md`](../lmstudio/README.md) for why.
+Without it, `homelab setup` fails at container-create time with podman's `no such device nvidia.com/gpu=all`. The CUDA 12.8 build needs host driver **≥ 570**. Do **not** use `distrobox create --nvidia` — see [`apps/lmstudio/README.md`](../lmstudio/README.md) for why.
 
 The Vulkan backend on NVIDIA uses the host driver's own Vulkan ICD, which the CDI spec mounts into the box; the image deliberately ships no Mesa drivers.
 
@@ -234,7 +234,7 @@ Download GGUF models from [HuggingFace](https://huggingface.co/models?library=gg
 ## Shell access
 
 ```bash
-tools enter llama-cpp         # via tools
+homelab enter llama-cpp         # via homelab
 distrobox enter llama-cpp-box # directly
 ```
 

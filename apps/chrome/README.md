@@ -20,8 +20,8 @@ installed, and fall back to `xdg-open` when it is not.
 ## Install
 
 ```bash
-tools setup chrome                    # AMD / Intel (default)
-tools setup chrome CHROME_GPU=nvidia  # NVIDIA
+homelab setup chrome                    # AMD / Intel (default)
+homelab setup chrome CHROME_GPU=nvidia  # NVIDIA
 ```
 
 One parameter, also asked by the dashboard's *Select GPU* page:
@@ -34,7 +34,7 @@ One parameter, also asked by the dashboard's *Select GPU* page:
 The image is the same either way (it carries both the Mesa and the NVIDIA VA-API
 drivers, and each loads only on its own GPU), so the choice only affects how the
 box is created. To switch an existing install:
-`tools rm chrome && tools create chrome CHROME_GPU=nvidia && tools export chrome`
+`homelab rm chrome && homelab create chrome CHROME_GPU=nvidia && homelab export chrome`
 (no rebuild).
 
 **Upgrading from a local `create_flags`:** earlier versions had NVIDIA hosts keep
@@ -101,7 +101,7 @@ Install with `CHROME_GPU=nvidia`, after the one-time host setup for CDI:
 ```bash
 sudo pacman -S nvidia-container-toolkit                    # CachyOS / Arch
 sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml # again after driver updates
-tools setup chrome CHROME_GPU=nvidia
+homelab setup chrome CHROME_GPU=nvidia
 ```
 
 That selects `create_flags.nvidia`:
@@ -307,7 +307,7 @@ store, which is *not* real encryption.
 ## Persistent storage
 
 All of these are host paths in the shared `$HOME`, so they survive
-`tools rm chrome` and a `tools setup chrome` rebuild:
+`homelab rm chrome` and a `homelab setup chrome` rebuild:
 
 - `~/.config/google-chrome/` — profiles, history, bookmarks, extensions, passwords
 - `~/.cache/google-chrome/` — HTTP and GPU shader cache
@@ -329,7 +329,7 @@ sharing one profile is how profiles get corrupted.
   distrobox enter chrome-box -- bash -c 'sudo apt-get update && sudo apt-get upgrade'
   ```
 
-  `tools setup chrome` rebuilds the image from the current stable `.deb` instead,
+  `homelab setup chrome` rebuilds the image from the current stable `.deb` instead,
   and keeps your profile.
 - **"Install as app" (PWA) shortcuts need a re-export to work from the host
   menu.** Chrome writes them into the shared `~/.local/share/applications/` as
@@ -341,7 +341,7 @@ sharing one profile is how profiles get corrupted.
   distrobox enter chrome-box -- distrobox-export --app chrome-<app-id>-Default
   ```
 
-  which rewrites `Exec=` to go through `distrobox-enter`. `tools export chrome`
+  which rewrites `Exec=` to go through `distrobox-enter`. `homelab export chrome`
   does not do this for you — it only handles `google-chrome` itself, and its
   duplicate cleanup keys on the entry's `Name=`, so PWA entries are left alone.
 - **`vainfo` is in the image on purpose** — it is the only way to tell "the
@@ -353,6 +353,6 @@ sharing one profile is how profiles get corrupted.
 - **amd64 only.** Google ships Chrome for `amd64`, so the Dockerfile pins
   `--platform=linux/amd64`. On an arm64 host the build needs `qemu-user-static`
   binfmt registered on the host.
-- **The box stays running while a Chrome window is open.** `tools setup chrome`
+- **The box stays running while a Chrome window is open.** `homelab setup chrome`
   removes the box first, which kills any open Chrome window (including the
   openclaw/comfyui app-mode ones) — close them before rebuilding.

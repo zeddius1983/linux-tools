@@ -1,4 +1,4 @@
-// Command tools-tui is the dashboard front-end for linux-tools.
+// Command homelab-tui is the dashboard front-end for homelab.
 //
 // Layout follows gh-dash: a category tab bar, a table of apps, a detail pane
 // for the selected row, and a keybinding footer. Actions suspend the dashboard
@@ -20,12 +20,12 @@ import (
 )
 
 func main() {
-	var appsDir, toolsBin string
+	var appsDir, homelabBin string
 	var render, asciiIcons, noMouse bool
 	var renderApp, renderWizard, renderKeys string
 	var renderW, renderH int
 	flag.StringVar(&appsDir, "apps-dir", "apps", "path to the apps/ directory")
-	flag.StringVar(&toolsBin, "tools", "tools", "bash entrypoint to run for actions")
+	flag.StringVar(&homelabBin, "homelab", "homelab", "bash entrypoint to run for actions")
 	flag.BoolVar(&asciiIcons, "ascii", false, "plain ASCII/Unicode markers instead of Nerd Font glyphs")
 	flag.BoolVar(&noMouse, "no-mouse", false, "disable mouse reporting, so the terminal keeps the wheel and text selection")
 	flag.BoolVar(&render, "render", false, "print one frame and exit (no tty needed)")
@@ -47,7 +47,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	m := newModel(apps, appsDir, toolsBin, !asciiIcons)
+	m := newModel(apps, appsDir, homelabBin, !asciiIcons)
 
 	// --render draws a single frame to stdout. Bubble Tea needs a tty, so this
 	// is the only way to check layout in a pipe, a test, or a screenshot.
@@ -131,7 +131,7 @@ var (
 type action struct {
 	key, name string
 	// wizard marks actions that wizard pages can declare themselves applicable
-	// to. It mirrors tools.sh: setup asks and applies, while build and create
+	// to. It mirrors homelab.sh: setup asks and applies, while build and create
 	// only consume what a state file already holds.
 	wizard bool
 	// confirm forces the review screen even when the app has no wizard pages.
@@ -160,10 +160,10 @@ func actionNamed(name string) action {
 }
 
 type model struct {
-	apps     []App
-	cats     []string
-	appsDir  string
-	toolsBin string
+	apps       []App
+	cats       []string
+	appsDir    string
+	homelabBin string
 
 	catIdx int
 	rowIdx int
@@ -203,22 +203,22 @@ type model struct {
 // registers every notch.
 const wheelNotch = 60 * time.Millisecond
 
-func newModel(apps []App, appsDir, toolsBin string, useNerdFonts bool) *model {
+func newModel(apps []App, appsDir, homelabBin string, useNerdFonts bool) *model {
 	icons := newIconSet(useNerdFonts)
 	return &model{
-		apps:     apps,
-		cats:     Categories(apps),
-		appsDir:  appsDir,
-		toolsBin: toolsBin,
-		info:     newInfoPanel(appsDir, icons),
-		icons:    icons,
-		w:        100,
-		h:        30,
-		updates:  map[string]appUpdate{},
+		apps:       apps,
+		cats:       Categories(apps),
+		appsDir:    appsDir,
+		homelabBin: homelabBin,
+		info:       newInfoPanel(appsDir, icons),
+		icons:      icons,
+		w:          100,
+		h:          30,
+		updates:    map[string]appUpdate{},
 	}
 }
 
-// Init starts the update checks — linux-tools' own and each installed app's.
+// Init starts the update checks — homelab's own and each installed app's.
 // They run in the background and are allowed to fail silently, so the
 // dashboard draws immediately either way.
 func (m *model) Init() tea.Cmd { return tea.Batch(checkUpdate(), m.checkApps(false)) }
@@ -359,7 +359,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case actionDoneMsg:
 		// The state file exists only for the duration of one run; leaving it
 		// behind would have no effect (the backend only reads it when
-		// LT_WIZARD_STATE points at it) but it would still be stale answers on
+		// HL_WIZARD_STATE points at it) but it would still be stale answers on
 		// disk.
 		if m.stateFile != "" {
 			os.Remove(m.stateFile)
@@ -562,7 +562,7 @@ func (m *model) onKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 					if act.wizard {
 						return m, m.startWizard(act, a)
 					}
-					return m, m.runCmd(act.name, a, nil, m.toolsBin, act.name, a.Name)
+					return m, m.runCmd(act.name, a, nil, m.homelabBin, act.name, a.Name)
 				}
 			}
 		}
@@ -596,7 +596,7 @@ func (m *model) clampRow() {
 
 // runCmd suspends the dashboard, gives bash the terminal, then resumes.
 //
-// extraEnv carries the wizard bridge (LT_SKIP_WIZARD, LT_WIZARD_STATE) when
+// extraEnv carries the wizard bridge (HL_SKIP_WIZARD, HL_WIZARD_STATE) when
 // answers were collected here. Without it bash asks nothing and every page
 // takes its default.
 func (m *model) runCmd(name string, a App, extraEnv []string, bin string, args ...string) tea.Cmd {
@@ -956,7 +956,7 @@ func (m *model) contextLine() string {
 	case a.HostOnly:
 		img = styDesc.Render("installs to the host")
 	case a.HasImage:
-		img = styStatusOK.Render(a.ImageName())
+		img = styStatusOK.Render(a.ActiveImageName())
 	default:
 		img = styStatusNo.Render(a.ImageName() + " (not built)")
 	}
@@ -1027,7 +1027,7 @@ func (m *model) keysLine() string {
 
 func (m *model) helpView() string {
 	var b strings.Builder
-	b.WriteString(styTitle.Render("linux-tools — keys") + "\n\n")
+	b.WriteString(styTitle.Render("homelab — keys") + "\n\n")
 	rows := [][2]string{
 		{"↑/k  ↓/j", "move selection"},
 		{"←/h  →/l", "previous / next category"},

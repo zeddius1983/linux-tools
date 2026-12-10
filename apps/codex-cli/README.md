@@ -13,15 +13,15 @@ The image also includes Git, GitHub CLI (`gh`), and Bubblewrap.
 ## Install
 
 ```bash
-tools setup codex-cli
+homelab setup codex-cli
 ```
 
 The setup questions can also be answered on the command line, which asks
-nothing and runs straight through. `tools help codex-cli` lists the parameters
+nothing and runs straight through. `homelab help codex-cli` lists the parameters
 and their choices; any you leave out take their defaults:
 
 ```bash
-tools setup codex-cli CODEX_RELEASE=latest STATUSLINE=tmux-statusline
+homelab setup codex-cli CODEX_RELEASE=latest STATUSLINE=tmux-statusline
 ```
 
 Interactive setup opens a release picker. Choose `latest` (the default) to
@@ -81,7 +81,7 @@ The setup wizard can turn on Codex's own status line, showing:
 project · branch · #PR · model · context used · 5h limit · weekly limit
 ```
 
-Enable it by ticking **statusline** in the wizard during `tools setup codex-cli`,
+Enable it by ticking **statusline** in the wizard during `homelab setup codex-cli`,
 or apply it directly:
 
 ```bash
@@ -163,7 +163,7 @@ Codex:
   > explain this repository
   ...codex, fullscreen...
 ────────────────────────────────────────────────────────────────────────────────
-  ~/D/linux-tools   main ●2 ?4   #45   gpt-6-astra high   215.9k/258.4k 84%   5h 52% 4h10m   13:54
+  ~/D/homelab   main ●2 ?4   #45   gpt-6-astra high   215.9k/258.4k 84%   5h 52% 4h10m   13:54
 ```
 
 Codex cannot style its own bar, so this one is drawn around it by tmux: a rule
@@ -239,7 +239,7 @@ the usual host path:
 |---|---|
 | `~/.codex/config.toml` | Codex configuration, including `tui.status_line` |
 | `~/.codex/sessions/` | Session history |
-| `~/.codex/.linux-tools-statusline` | Records which status line items were set (see notes) |
+| `~/.codex/.homelab-statusline` | Records which status line items were set (see notes) |
 | `~/.codex/codex-statusline.sh` | Powerline bar renderer, added by the wizard |
 | `~/.codex/codex-tmux.conf` | tmux settings for `codex-tmux`, added by the wizard |
 | `~/.local/bin/codex-tmux` | The `codex-tmux` command, added by the wizard |
@@ -253,7 +253,7 @@ directory. Its system packages and `/usr/bin/codex` remain isolated in
 Run setup again and select a release:
 
 ```bash
-tools setup codex-cli
+homelab setup codex-cli
 ```
 
 This replaces the existing box and image while preserving `~/.codex/` in the
@@ -268,7 +268,7 @@ Dockerfile then resolves that through OpenAI's installer.
 ## Shell access
 
 ```bash
-tools enter codex-cli
+homelab enter codex-cli
 distrobox enter codex-cli-box
 ```
 
@@ -280,5 +280,5 @@ distrobox enter codex-cli-box
   re-run setup.
 - **The powerline bar needs a Nerd Font** in your terminal. Without one the
   icons and separators show as missing-glyph boxes.
-- Deleting `~/.codex/.linux-tools-statusline` makes the wizard show the built-in
+- Deleting `~/.codex/.homelab-statusline` makes the wizard show the built-in
   status line as not enabled. It does not change your Codex config.

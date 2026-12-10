@@ -15,7 +15,7 @@ Mesa/Vulkan and X11 libraries its GUI needs.
 ## Install
 
 ```bash
-tools setup amdgpu_top
+homelab setup amdgpu_top
 ```
 
 No parameters and no `create_flags`: Distrobox already shares `/dev/dri`, which
@@ -48,7 +48,7 @@ The image installs the newest GitHub release at build time, so rebuild to
 update:
 
 ```bash
-tools setup amdgpu_top
+homelab setup amdgpu_top
 ```
 
 ## Notes

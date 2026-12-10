@@ -11,7 +11,7 @@ Fast LLM fine-tuning with [Unsloth](https://unsloth.ai/) on AMD GPU via ROCm. Th
 ## Install
 
 ```bash
-tools setup unsloth
+homelab setup unsloth
 ```
 
 ## Exported commands

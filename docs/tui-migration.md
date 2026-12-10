@@ -1,13 +1,13 @@
 # Design: replacing the whiptail TUI with a Go dashboard
 
-**Status:** complete — `tools` opens the dashboard, and whiptail is gone
+**Status:** complete — `homelab` opens the dashboard, and whiptail is gone
 entirely: the menu (`lib/tui.sh`), its `LT_NO_GO_TUI` gate, and the wizard
-dialogs a direct `tools setup` used to show. The command line now takes wizard
+dialogs a direct `homelab setup` used to show. The command line now takes wizard
 answers as `KEY=value` arguments instead (see AGENTS.md, *Wizard pages and
 command-line parameters*). See [`tui/`](../tui). The sections below describe
 the migration as it was planned and are kept for the reasoning; function names
 and line numbers in them refer to code that has since been removed.
-**Scope:** `lib/tui.sh`, `lib/wizard.sh`, `tools.sh` dispatch, `cmd_install`
+**Scope:** `lib/tui.sh`, `lib/wizard.sh`, `homelab.sh` dispatch, `cmd_install`
 **Non-goals:** changing `lib/commands.sh` behaviour, changing what any app installs
 
 Roadmap entry: see *Tooling / Infrastructure* in [`ROADMAP.md`](../ROADMAP.md).
@@ -60,12 +60,12 @@ migration is supposed to leave alone:
 
 | Consumer | Defined at | Called from | Needs |
 |---|---|---|---|
-| `tui_confirm_wizards` | `lib/wizard.sh:230` | `tools.sh:76` | selections + detect state → diff |
+| `tui_confirm_wizards` | `lib/wizard.sh:230` | `homelab.sh:76` | selections + detect state → diff |
 | `wizard_build_args` | `lib/wizard.sh:210` | `cmd_build`, `lib/commands.sh:9` | `--build-arg NAME=value` |
 | `wizard_create_variant` | `lib/wizard.sh:187` | `cmd_create`, `lib/commands.sh:41` | `create_flags.<variant>` |
-| `tui_apply_wizards` | `lib/wizard.sh:310` | `tools.sh:80` | post-action `distrobox enter … --tools` |
+| `tui_apply_wizards` | `lib/wizard.sh:310` | `homelab.sh:80` | post-action `distrobox enter … --tools` |
 
-Any front-end that collects answers and then invokes `tools setup <app>` starts
+Any front-end that collects answers and then invokes `homelab setup <app>` starts
 a **new bash process with an empty array** — the build arg and the runtime
 variant vanish silently, with no error. An explicit serialization contract is
 therefore mandatory, and defining it is the real work.
@@ -93,13 +93,13 @@ a valid shell identifier; the sanitisation is not reversible, so bash re-derives
 it by walking the page files rather than decoding the variable name.
 
 A missing state file is a no-op, preserving the non-interactive path where
-`tools setup <app>` from a script takes build defaults — **unless
-`LT_SKIP_WIZARD` is set**, which is a front-end saying it has already asked
+`homelab setup <app>` from a script takes build defaults — **unless
+`HL_SKIP_WIZARD` is set**, which is a front-end saying it has already asked
 everything. Then a missing or unreadable file is not "no answers", it is
 answers that were lost, and `wizard_require_state` aborts rather than removing
 and rebuilding the app with every selection discarded.
 
-The file lives under `~/.cache/linux-tools/wizard/`, `0700`, with a random name
+The file lives under `~/.cache/homelab/wizard/`, `0700`, with a random name
 created `O_EXCL`. `$HOME` is the one path Distrobox shares with the host, so a
 file written there is readable by the backend even when the dashboard runs
 inside a container; `/tmp` is not, and a world-writable predictable path is a
@@ -138,7 +138,7 @@ its result.
 
 Because bash sees a real tty it would otherwise ask its own whiptail pages, so
 the wizard hand-off is what suppresses them: a run started from a wizard carries
-`LT_SKIP_WIZARD=1` and `LT_WIZARD_STATE`, and one started without a wizard does
+`HL_SKIP_WIZARD=1` and `HL_WIZARD_STATE`, and one started without a wizard does
 not — which keeps the whiptail path working for anything this front-end has not
 taken over.
 
@@ -183,11 +183,11 @@ installing the latest stable release as a self-contained GOROOT under
 Resolved for shipping: **`cmd_install` builds the binary through a ladder**
 (`cmd_build_tui`, `lib/commands.sh`) — reuse a current binary, else host Go,
 else a throwaway `golang:1.25-alpine` container, else skip and keep whiptail.
-Go never becomes a dependency of *using* linux-tools, and no rung is fatal.
+Go never becomes a dependency of *using* homelab, and no rung is fatal.
 
 Measured on an x86_64 host: 13s for the very first container build including
 the 228 MB image pull, ~1s afterwards. `/go` lives on a named volume
-(`linux-tools-go-cache`), so the 58 MB of module downloads happen once.
+(`homelab-go-cache`), so the 58 MB of module downloads happen once.
 
 Rejected alternatives:
 
@@ -210,20 +210,20 @@ container-built binary runs unmodified inside the Fedora-based
 ## 7. Fallback and incremental migration
 
 *Historical:* during the migration the whiptail menu stayed intact behind a gate
-in `cmd_menu` (`lib/commands.sh`): the dashboard when `tools-tui` was executable
+in `cmd_menu` (`lib/commands.sh`): the dashboard when `homelab-tui` was executable
 and `LT_NO_GO_TUI` unset, the whiptail path otherwise. Once the dashboard had
 the mileage, the gate and `lib/tui.sh` were removed. `cmd_menu` now builds a
 missing binary through the §6 ladder and, if that fails, points at
-`tools <command> <app>`. The whiptail wizard dialogs went next: a direct
-`tools setup <app>` takes `KEY=value` parameters and asks nothing.
+`homelab <command> <app>`. The whiptail wizard dialogs went next: a direct
+`homelab setup <app>` takes `KEY=value` parameters and asks nothing.
 
 Two environment variables reach the dashboard through `cmd_menu` rather than
-requiring the binary to be invoked by hand: `LT_TUI_ASCII` for terminals with
-no patched font, and `LT_TUI_NO_MOUSE` for people who would rather keep the
+requiring the binary to be invoked by hand: `HL_TUI_ASCII` for terminals with
+no patched font, and `HL_TUI_NO_MOUSE` for people who would rather keep the
 terminal's own wheel and text selection.
 
-`--tools` is passed as the absolute path to `tools.sh`, not the exported
-`tools`, so the dashboard works from a clone that has never been installed.
+`--tools` is passed as the absolute path to `homelab.sh`, not the exported
+`homelab`, so the dashboard works from a clone that has never been installed.
 
 
 ---
@@ -240,9 +240,9 @@ terminal's own wheel and text selection.
 - `apps/<name>/category` for all 23 apps
 - Go toolchain in dev-toolbox (merged)
 - `cmd_install` building the binary, through the ladder in §6
-- `tools` launching it
+- `homelab` launching it
 - `lib/tui.sh` retired and the `LT_NO_GO_TUI` gate dropped; the 26-char
-  `description` rule became the 30-char `tools list` column limit
+  `description` rule became the 30-char `homelab list` column limit
 
 **Next**
 - multi-app select (`cmd_setup` is strictly single-app today)
@@ -264,7 +264,7 @@ terminal's own wheel and text selection.
 - **A background applied to an already-styled string ends early**, because the
   inner ANSI resets terminate it. Style each segment individually.
 - **Running from inside a container degrades silently.** `podman`, `distrobox`
-  and `tools` are not on PATH there, and the deliberate degrade-to-empty
+  and `homelab` are not on PATH there, and the deliberate degrade-to-empty
   behaviour in the status lookups turns that into "everything not built".
   Detect containerisation and route through `distrobox-host-exec`.
 - **Column padding must count display cells, not bytes.** `●` is one rune and
@@ -284,7 +284,7 @@ terminal's own wheel and text selection.
   a 24-line terminal holds, and the overflow pushed the key legend — the part
   that says how to get out — past the bottom. Item lists need a viewport that
   follows the cursor, not just a loop.
-- **`podman` is not the only runtime.** `tools.sh` falls back to Docker, so the
+- **`podman` is not the only runtime.** `homelab.sh` falls back to Docker, so the
   dashboard has to as well; querying podman alone on a Docker host reports every
   built image as missing.
 - **`.buildarg` items come from the network.** The page's `items-cmd` is a
@@ -307,7 +307,7 @@ terminal's own wheel and text selection.
 - **Bumping the pinned builder image.** `TUI_GO_IMAGE` in `lib/commands.sh` is
   `golang:1.25-alpine`, matching the `go` directive in `tui/go.mod`. Nothing
   checks that the two stay in step.
-- **Non-interactive parity.** `tools setup <app>` from a script must keep taking
+- **Non-interactive parity.** `homelab setup <app>` from a script must keep taking
   build defaults; the state-file loader treats "no file" as "no selections",
   which holds today and must not regress.
 - **9 of 23 apps have no `README.md`** despite `AGENTS.md` requiring one. The

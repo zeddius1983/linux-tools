@@ -8,7 +8,7 @@ src=/usr/share/opencode/opencode-local-discover.ts
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins"
 dst="$dir/opencode-local-discover.ts"
 
-case "$(cat /usr/share/linux-tools/release 2>/dev/null)" in
+case "$(cat /usr/share/homelab/release 2>/dev/null)" in
     v0.* | v1.*)
         rm -f "$dst"
         ;;

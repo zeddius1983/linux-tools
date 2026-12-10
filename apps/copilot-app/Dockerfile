@@ -3,7 +3,7 @@ FROM docker.io/ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
@@ -32,12 +32,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # GitHub publishes the .deb on github/app's latest release (x64 and arm64).
 # Installing it through apt resolves its Depends (WebKitGTK 4.1, GTK 3,
-# ayatana-appindicator). CACHE_BUST is fresh on every `tools build/setup`, so a
+# ayatana-appindicator). CACHE_BUST is fresh on every `homelab build/setup`, so a
 # rebuild picks up a new release instead of reusing the cached layer.
 # The package names its desktop entry "GitHub Copilot.desktop"; it is renamed to
 # copilot-app.desktop and pointed at the copilot-app launcher, so the
 # `app:copilot-app` export lands at copilot-app-box-copilot-app.desktop, the path
-# tools.sh post-processes (Name, Icon). Its MimeType= is dropped: the launcher
+# homelab.sh post-processes (Name, Icon). Its MimeType= is dropped: the launcher
 # registers a link handler that also works from other boxes (see copilot-app).
 ARG CACHE_BUST=0
 RUN echo "==> Installing GitHub Copilot app (cache-bust: ${CACHE_BUST})" \

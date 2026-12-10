@@ -1,34 +1,34 @@
-# linux-tools
+# homelab
 
 Install Linux apps into [Distrobox](https://distrobox.it/) containers and use them as if they were installed normally — same entry in your application menu, same command on your `PATH` — while the host stays clean. Each app is one directory in `apps/`, and one command sets it up.
 
-![The linux-tools dashboard: category tabs, the app table, and the selected app's README beside it](docs/images/dashboard.png)
+![The homelab dashboard: category tabs, the app table, and the selected app's README beside it](docs/images/dashboard.png)
 
 ## Quick start
 
 You need [Distrobox](https://distrobox.it/#installation) and [Podman](https://podman.io/docs/installation) on the host (Docker works too).
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/zeddius1983/linux-tools/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/zeddius1983/homelab/main/install.sh | bash
 source ~/.bashrc     # or ~/.zshrc
 tools                # open the dashboard
 ```
 
-That installs the latest release into `~/.local/share/linux-tools` and puts
-`tools` on your `PATH`. `tools update` moves you to the next release;
-`tools update --version v2026.09.1` installs (or goes back to) a specific one.
+That installs the latest release into `~/.local/share/homelab` and puts
+`homelab` on your `PATH`. `homelab update` moves you to the next release;
+`homelab update --version v2026.09.1` installs (or goes back to) a specific one.
 
 Prefer a clone — which is what you want if you plan to add an app:
 
 ```bash
-git clone https://github.com/zeddius1983/linux-tools.git
-cd linux-tools
-./tools.sh install   # symlink `tools` into ~/.local/bin, add shell completion, build the dashboard
+git clone https://github.com/zeddius1983/homelab.git
+cd homelab
+./homelab.sh install   # symlink `homelab` into ~/.local/bin, add shell completion, build the dashboard
 source ~/.bashrc     # or ~/.zshrc
 tools
 ```
 
-Move with `↑`/`↓`, switch category with `tab`, press **⏎** to install the selected app, and `?` for the full key list. Prefer the command line? `tools setup claude-code` does the same thing.
+Move with `↑`/`↓`, switch category with `tab`, press **⏎** to install the selected app, and `?` for the full key list. Prefer the command line? `homelab setup claude-code` does the same thing.
 
 Click a web link in the app's README panel to open it in your default browser.
 
@@ -54,7 +54,7 @@ Apps with choices ask them first. Nothing is built, removed or installed until y
 
 ## Apps
 
-`tools setup <name>` installs any of these. Names linked below have their own docs page with usage, storage paths and GPU notes.
+`homelab setup <name>` installs any of these. Names linked below have their own docs page with usage, storage paths and GPU notes.
 
 Each docs page opens with compatibility badges saying which distros that app has
 actually been run on — the distro's logo, then the verdict. They show as badges
@@ -132,45 +132,45 @@ reports from other distros are welcome.
 ## Everyday commands
 
 ```bash
-tools                # dashboard (same as ./tools.sh)
-tools setup <app>    # install, or reinstall from scratch
-tools help <app>     # the app's setup parameters (GPU, release, tools...)
-tools setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0   # answer them up front
-tools list           # what is built, what is running
-tools enter <app>    # shell inside the app's container
-tools rm <app>       # remove the container and its shortcuts (the built image is kept)
+tools                # dashboard (same as ./homelab.sh)
+homelab setup <app>    # install, or reinstall from scratch
+homelab help <app>     # the app's setup parameters (GPU, release, tools...)
+homelab setup comfyui COMFY_GPU=nvidia COMFY_REF=v0.39.0   # answer them up front
+homelab list           # what is built, what is running
+homelab enter <app>    # shell inside the app's container
+homelab rm <app>       # remove the container and its shortcuts (the built image is kept)
 
-tools update         # move to the newest release
-tools update --check # is there a newer one? changes nothing
-tools version        # what is installed, and where it came from
+homelab update         # move to the newest release
+homelab update --check # is there a newer one? changes nothing
+homelab version        # what is installed, and where it came from
 ```
 
-There is also `tools build`, `tools create` and `tools export` when you want a single step of a setup — `tools export` is the one to rerun after changing what an app exposes to the host. `make setup-<app>` and friends wrap the same commands.
+There is also `homelab build`, `homelab create` and `homelab export` when you want a single step of a setup — `homelab export` is the one to rerun after changing what an app exposes to the host. `make setup-<app>` and friends wrap the same commands.
 
 ## Good to know
 
-- **Rerunning `tools setup <app>` is how you update or reconfigure it.** It removes the old image and box first, so it is a rebuild, not a repair. Answers you gave the wizard last time are asked again — that is how you switch a GPU backend or move to a newer release.
+- **Rerunning `homelab setup <app>` is how you update or reconfigure it.** It removes the old image and box first, so it is a rebuild, not a repair. Answers you gave the wizard last time are asked again — that is how you switch a GPU backend or move to a newer release.
 - **Your home directory is shared with every container.** Config and data written to `~/` are still there after a rebuild, and are visible to the host. Anything inside the container's own filesystem is not.
 - **App windows may not appear in the menu until you log out and back in**, the first time.
-- **Setup stops if container initialization or command export fails.** After fixing the reported problem, `tools export <app>` retries the exports.
-- **`tools rm <app>` keeps the image**, so putting the app back is fast. To reclaim the disk, remove the image with `podman rmi linux-tools/<app>:latest`.
+- **Setup stops if container initialization or command export fails.** After fixing the reported problem, `homelab export <app>` retries the exports.
+- **`homelab rm <app>` keeps the image**, so putting the app back is fast. To reclaim the disk, remove the image with `podman rmi homelab/<app>:latest`.
 - **A container is a normal Distrobox**, named `<app>-box`: `distrobox enter comfyui-box` works exactly as you would expect.
-- **No Go, no dashboard, no problem.** `tools.sh install` builds the dashboard with host Go if you have it, otherwise in a throwaway container, and skips it harmlessly if neither is available. Every action is still there as `tools <command> <app>` (see `tools help`).
+- **No Go, no dashboard, no problem.** `homelab.sh install` builds the dashboard with host Go if you have it, otherwise in a throwaway container, and skips it harmlessly if neither is available. Every action is still there as `homelab <command> <app>` (see `homelab help`).
 - **Updates are versioned, and reversible.** Each release unpacks into its own
-  directory under `~/.local/share/linux-tools/versions/`, with `current`
-  pointing at the one in use, so `tools update --version <tag>` goes back to a
+  directory under `~/.local/share/homelab/versions/`, with `current`
+  pointing at the one in use, so `homelab update --version <tag>` goes back to a
   release you already have without downloading anything. The last three are
   kept. Nothing you own lives in there — wizard answers are in
-  `~/.cache/linux-tools` — so pruning an old version loses nothing.
+  `~/.cache/homelab` — so pruning an old version loses nothing.
 - **A clone and a release install can coexist.** Exactly one of them owns
-  `~/.local/bin/tools`; `./tools.sh install --dev` hands it to the clone, and
+  `~/.local/bin/homelab`; `./homelab.sh install --dev` hands it to the clone, and
   re-running `install.sh` hands it back.
 - The dashboard's full key reference lives in [`tui/README.md`](tui/README.md).
 - Releasing a new version is one tag push — see [`docs/releasing.md`](docs/releasing.md).
 
 ## Adding your own app
 
-Create `apps/<name>/` with four files — no registration step, `tools` discovers it:
+Create `apps/<name>/` with four files — no registration step, `homelab` discovers it:
 
 | File | What it is |
 |---|---|
@@ -179,6 +179,6 @@ Create `apps/<name>/` with four files — no registration step, `tools` discover
 | `description` | the short label the dashboard shows |
 | `README.md` | usage docs, rendered in the dashboard beside the app table |
 
-Then `tools setup <name>`. Optional extras — a bundled icon, extra container flags, a setup wizard, a host-only installer — are documented with the export types, base-image choices and known pitfalls in [`AGENTS.md`](AGENTS.md); the dashboard's own design notes are in [`tui/README.md`](tui/README.md) and [`docs/tui-migration.md`](docs/tui-migration.md).
+Then `homelab setup <name>`. Optional extras — a bundled icon, extra container flags, a setup wizard, a host-only installer — are documented with the export types, base-image choices and known pitfalls in [`AGENTS.md`](AGENTS.md); the dashboard's own design notes are in [`tui/README.md`](tui/README.md) and [`docs/tui-migration.md`](docs/tui-migration.md).
 
 Screenshots in this README are generated by [`scripts/screenshots.sh`](scripts/screenshots.sh), which renders them from the dashboard itself.

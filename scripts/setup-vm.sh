@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up prerequisites for linux-tools inside an Ubuntu VM (e.g. OrbStack).
+# Sets up prerequisites for homelab inside an Ubuntu VM (e.g. OrbStack).
 # Installs: podman, distrobox
 set -euo pipefail
 
@@ -49,5 +49,5 @@ echo -n "  podman:    "; podman --version
 echo -n "  distrobox: "; distrobox --version 2>&1 | head -1
 
 echo ""
-echo "All done. You can now run ./tools.sh from the project root."
+echo "All done. You can now run ./homelab.sh from the project root."
 echo "Tip: if podman complains about user namespaces, log out and back in first."

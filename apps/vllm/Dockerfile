@@ -3,7 +3,7 @@
 # Both build args come from the setup wizard:
 #   wizard/00-gpu.runtime      -> VLLM_GPU  (also selects create_flags.<value>)
 #   wizard/01-release.buildarg -> VLLM_TAG
-# Both have defaults, so a non-interactive `tools setup vllm` still builds the
+# Both have defaults, so a non-interactive `homelab setup vllm` still builds the
 # AMD variant on :latest exactly as it did before the wizard existed.
 #
 # There is no single image that serves both backends: vLLM's kernels, and the
@@ -41,11 +41,11 @@ RUN printf '%s\n' \
 FROM base-${VLLM_GPU}
 
 # distrobox-init's first-start packages, preinstalled from the shared list so a
-# fresh box doesn't download them (lib/distrobox-deps; context passed by tools).
+# fresh box doesn't download them (lib/distrobox-deps; context passed by homelab).
 COPY --from=distrobox-deps . /tmp/distrobox-deps/
 RUN sh /tmp/distrobox-deps/apt.sh && rm -rf /tmp/distrobox-deps
 
-# The CLI lives in /usr/local/bin, which `command -pv` (used by tools.sh for
+# The CLI lives in /usr/local/bin, which `command -pv` (used by homelab.sh for
 # bin: exports) does not search, so it is bridged into /usr/bin. Its path is
 # resolved at build time rather than hard-coded: the ROCm and CUDA images are
 # separate upstream builds and need not agree on where they put things. The
@@ -83,13 +83,13 @@ RUN set -eux; \
 # suffix is dropped. "nightly" is recorded as itself: it is a moving tag.
 ARG VLLM_TAG
 RUN set -eu; \
-    mkdir -p /usr/share/linux-tools; \
+    mkdir -p /usr/share/homelab; \
     if [ "$VLLM_TAG" = nightly ]; then v=nightly; else \
         py="$(sed -n '1s/^#!//p' "$(command -v vllm | xargs readlink -f)")"; \
         case "$py" in *bash*|*/sh) py=python3 ;; esac; \
         v="$($py -c 'import importlib.metadata as m; print(m.version("vllm"))')"; \
         v="v${v%%+*}"; \
     fi; \
-    echo "$v" > /usr/share/linux-tools/release
+    echo "$v" > /usr/share/homelab/release
 
 CMD ["/bin/bash"]

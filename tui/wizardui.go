@@ -13,7 +13,7 @@ import (
 
 // Native wizard pages, the only interactive way to answer them: the command
 // line takes the same answers as KEY=value (lib/wizard.sh). Answers are collected here, written to a state file, and handed to the
-// backend through LT_WIZARD_STATE / LT_SKIP_WIZARD — see docs/tui-migration.md
+// backend through HL_WIZARD_STATE / HL_SKIP_WIZARD — see docs/tui-migration.md
 // §2 for why the state file has to exist at all.
 
 // wizStage is which screen a session is showing.
@@ -398,12 +398,12 @@ func (w *wizardSession) state() State {
 	return st
 }
 
-// commandLine is the `tools` invocation equivalent to these answers, so a run
+// commandLine is the `homelab` invocation equivalent to these answers, so a run
 // set up here can be repeated or scripted from a shell. It mirrors state(): a
 // checklist is always answered (an empty one as "none"), and a single-choice
 // page with no items is left out so the build takes its default.
 func (w *wizardSession) commandLine() string {
-	parts := []string{"tools", w.action, w.app.Name}
+	parts := []string{"homelab", w.action, w.app.Name}
 	for i, p := range w.pages {
 		key := p.ParamName()
 		if !w.active(i) || key == "" {
@@ -442,11 +442,11 @@ func (m *model) startWizard(act action, a App) tea.Cmd {
 	w, cmd := newWizardSession(a, act.name, home)
 	if w == nil {
 		if !act.confirm {
-			return m.runCmd(act.name, a, nil, m.toolsBin, act.name, a.Name)
+			return m.runCmd(act.name, a, nil, m.homelabBin, act.name, a.Name)
 		}
 		// Nothing to ask, but still something to confirm: open straight on the
 		// review screen. It carries no answers, so the run gets no state file
-		// and behaves exactly like a plain `tools <action> <app>`.
+		// and behaves exactly like a plain `homelab <action> <app>`.
 		w = &wizardSession{app: a, action: act.name, home: home, stage: stageConfirm}
 	}
 	m.wiz = w
@@ -632,14 +632,14 @@ func (m *model) wizardKey(k string) (tea.Model, tea.Cmd) {
 }
 
 // runWizardAction writes the state file and hands the terminal to bash.
-// LT_SKIP_WIZARD tells tools.sh the answers are in that file, and that a
+// HL_SKIP_WIZARD tells homelab.sh the answers are in that file, and that a
 // missing file is an error rather than "take the defaults".
 func (m *model) runWizardAction() tea.Cmd {
 	w := m.wiz
 	m.wiz = nil
 
 	// A confirmation with no pages behind it has nothing to hand over: run it
-	// as a plain `tools <action> <app>` rather than writing an empty state file
+	// as a plain `homelab <action> <app>` rather than writing an empty state file
 	// that only tells bash to skip a wizard that does not exist.
 	var env []string
 	if len(w.pages) > 0 {
@@ -649,9 +649,9 @@ func (m *model) runWizardAction() tea.Cmd {
 			return nil
 		}
 		m.stateFile = path
-		env = []string{"LT_SKIP_WIZARD=1", "LT_WIZARD_STATE=" + path}
+		env = []string{"HL_SKIP_WIZARD=1", "HL_WIZARD_STATE=" + path}
 	}
-	return m.runCmd(w.action, w.app, env, m.toolsBin, w.action, w.app.Name)
+	return m.runCmd(w.action, w.app, env, m.homelabBin, w.action, w.app.Name)
 }
 
 // --- view --------------------------------------------------------------------

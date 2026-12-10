@@ -308,7 +308,7 @@ func TestInfoPanelMissingReadme(t *testing.T) {
 }
 
 // Every real page must have a command-line KEY, and a param| line is config,
-// never an item — `tools setup <app> KEY=value` depends on both.
+// never an item — `homelab setup <app> KEY=value` depends on both.
 func TestEveryPageHasParam(t *testing.T) {
 	dirs, err := filepath.Glob(filepath.Join(appsDir, "*", "wizard"))
 	if err != nil || len(dirs) == 0 {

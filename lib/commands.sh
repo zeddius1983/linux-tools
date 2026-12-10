@@ -33,15 +33,16 @@ cmd_build() {
 # What a build actually installed, for the dashboard's update check (tui/
 # installed.go). A release picker's "latest" is only resolved inside the
 # Dockerfile, so each app with a .buildarg page writes the version it ended up
-# with to /usr/share/linux-tools/release, in the picker's own form ("v1.4.0"),
+# with to /usr/share/homelab/release, in the picker's own form ("v1.4.0"),
 # and it is read back here once, while the image is fresh.
 #
 # The record lives in the state directory, not the tree: a release install's
-# tree is versioned and pruned by `tools update`, and this has to outlive that.
+# tree is versioned and pruned by `homelab update`, and this has to outlive that.
 # IMAGE_ID ties it to the image it describes, so the dashboard ignores a record
 # whose image was rebuilt or removed some other way. Best-effort throughout: a
 # missing record costs the update marker, never the install.
-install_record_dir() { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/linux-tools/installed"; }
+install_record_dir()        { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/homelab/installed"; }
+legacy_install_record_dir() { printf '%s\n' "${XDG_STATE_HOME:-$HOME/.local/state}/linux-tools/installed"; }
 
 app_has_release_picker() {
     compgen -G "$APPS_DIR/$1/wizard/*.buildarg" >/dev/null
@@ -54,7 +55,7 @@ record_install() {
     image_id="$($RUNTIME image inspect --format '{{.Id}}' "$image" 2>/dev/null)" || return 0
     if app_has_release_picker "$app"; then
         release="$($RUNTIME run --rm --pull=never --network=none --entrypoint cat \
-            "$image" /usr/share/linux-tools/release 2>/dev/null | head -1 | tr -d '[:space:]')" || release=""
+            "$image" /usr/share/homelab/release 2>/dev/null | head -1 | tr -d '[:space:]')" || release=""
         [[ -n "$release" ]] || echo "==> Note: '$app' recorded no release; the dashboard cannot check it for updates" >&2
     fi
     while IFS= read -r tok; do
@@ -68,13 +69,14 @@ record_install() {
         printf 'IMAGE_ID=%s\n' "$image_id"
         printf 'BUILT_AT=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     } > "$dir/$app.tmp" && mv "$dir/$app.tmp" "$dir/$app"
+    rm -f "$(legacy_install_record_dir)/$app"
     [[ -n "$release" ]] && echo "==> Installed '$app' release ${release}"
     return 0
 }
 
 cmd_create() {
     local app="$1" box image
-    box="$(box_name "$app")"; image="$(image_name "$app")"
+    box="$(box_name "$app")"; image="$(active_image_name "$app")"
     if box_exists "$app"; then
         echo "==> Distrobox '$box' already exists, skipping"
         return
@@ -313,7 +315,7 @@ cmd_setup() {
         echo "==> '$app' is a host-only install (no container) — running install.sh on the host..."
         echo ""
         bash "$APPS_DIR/$app/install.sh" || { echo "Error: install.sh failed for '$app'" >&2; exit 1; }
-        return  # dispatcher (tools.sh) calls cmd_setup_finish next
+        return  # dispatcher (homelab.sh) calls cmd_setup_finish next
     fi
 
     local renamed_from_file="$APPS_DIR/$app/renamed-from"
@@ -329,8 +331,8 @@ cmd_setup() {
             fi
             remove_box_shortcuts "$prev_box"
             if image_exists "$previous_app"; then
-                echo "==> Removing renamed image '$(image_name "$previous_app")'..."
-                $RUNTIME rmi "$(image_name "$previous_app")"
+                echo "==> Removing renamed image '$(active_image_name "$previous_app")'..."
+                remove_app_images "$previous_app"
             fi
         fi
     fi
@@ -338,7 +340,7 @@ cmd_setup() {
         stop_box_processes "$app"
         distrobox rm --force "$(box_name "$app")"
     fi
-    image_exists "$app" && $RUNTIME rmi "$(image_name "$app")"
+    remove_app_images "$app"
     cmd_build  "$app"
     cmd_create "$app"
     cmd_export "$app"
@@ -353,26 +355,26 @@ cmd_setup_finish() {
     # The README is deliberately not dumped here any more. The dashboard renders
     # it in a panel beside the app table, so printing the whole thing only buried
     # the "Done" line and any post-install hint above it under a screenful of
-    # scrollback. A pointer keeps it discoverable for a plain CLI `tools setup`.
+    # scrollback. A pointer keeps it discoverable for a plain CLI `homelab setup`.
     local readme="$APPS_DIR/$app/README.md"
     [[ -f "$readme" ]] && echo "" && echo "Docs: $readme"
     return 0
 }
 
 # ── Dashboard binary ─────────────────────────────────────────────────────────
-# tools-tui (see tui/) is Go, and most hosts have no Go toolchain. It is built
+# homelab-tui (see tui/) is Go, and most hosts have no Go toolchain. It is built
 # through a ladder so it never becomes a hard dependency: an existing binary is
 # reused, a host toolchain is used if there is one, otherwise a throwaway
 # container does the build. A host with none of those has no dashboard, but
-# every `tools <command> <app>` still works.
+# every `homelab <command> <app>` still works.
 #
 # The Go module and build caches live in a named volume, so only the first
 # container build pays for the 58 MB of module downloads.
 
 TUI_DIR="$SCRIPT_DIR/tui"
-TUI_BIN="$TUI_DIR/tools-tui"
+TUI_BIN="$TUI_DIR/homelab-tui"
 TUI_GO_IMAGE="docker.io/library/golang:1.25-alpine"
-TUI_GO_VOLUME="linux-tools-go-cache"
+TUI_GO_VOLUME="homelab-go-cache"
 
 # Is the built binary newer than every source it was built from?
 #
@@ -412,7 +414,7 @@ tui_build_with_container() {
         -e CGO_ENABLED=0 \
         -e GOCACHE=/go/build-cache \
         "$TUI_GO_IMAGE" \
-        go build -o /src/tools-tui .
+        go build -o /src/homelab-tui .
 }
 
 # Build the dashboard binary. Never fatal: install and update must not fail
@@ -438,7 +440,7 @@ cmd_build_tui() {
         }
     else
         echo "==> No Go toolchain and no container runtime; skipping the dashboard."
-        echo "    Use 'tools <command> <app>' instead; see 'tools help'."
+        echo "    Use 'homelab <command> <app>' instead; see 'homelab help'."
         return 0
     fi
 
@@ -446,7 +448,7 @@ cmd_build_tui() {
 }
 
 # ── Dashboard ────────────────────────────────────────────────────────────────
-# A missing binary is built on the spot (the same ladder `tools install` runs),
+# A missing binary is built on the spot (the same ladder `homelab install` runs),
 # so a clone that was never installed still opens the dashboard. So is a stale
 # one in a checkout: after a pull or a local edit under tui/, launching the old
 # binary silently runs the old dashboard, which looks exactly like the new code
@@ -454,30 +456,30 @@ cmd_build_tui() {
 # (tui_bin_is_current), so this never rebuilds there; a failed rebuild keeps
 # the old binary and still opens it.
 #
-#   LT_TUI_ASCII=1     plain Unicode markers instead of Nerd Font glyphs
-#   LT_TUI_NO_MOUSE=1  no mouse reporting, so the terminal keeps text selection
+#   HL_TUI_ASCII=1     plain Unicode markers instead of Nerd Font glyphs
+#   HL_TUI_NO_MOUSE=1  no mouse reporting, so the terminal keeps text selection
 cmd_menu() {
     tui_bin_is_current || cmd_build_tui
     if [[ ! -x "$TUI_BIN" ]]; then
         echo "Error: the dashboard could not be built (see above)." >&2
-        echo "       Every action is available as 'tools <command> <app>'; see 'tools help'." >&2
+        echo "       Every action is available as 'homelab <command> <app>'; see 'homelab help'." >&2
         exit 1
     fi
 
-    # --tools is the absolute script rather than the exported `tools`, so the
+    # --homelab is the absolute script rather than the exported `homelab`, so the
     # dashboard works from a clone that has never been installed.
-    local -a args=(--apps-dir "$APPS_DIR" --tools "$SCRIPT_DIR/tools.sh")
-    if [[ -n "${LT_TUI_ASCII:-}" ]]; then
+    local -a args=(--apps-dir "$APPS_DIR" --homelab "$SCRIPT_DIR/homelab.sh")
+    if [[ -n "${HL_TUI_ASCII:-}" ]]; then
         args+=(--ascii)
     fi
-    if [[ -n "${LT_TUI_NO_MOUSE:-}" ]]; then
+    if [[ -n "${HL_TUI_NO_MOUSE:-}" ]]; then
         args+=(--no-mouse)
     fi
     "$TUI_BIN" "${args[@]}"
 }
 
 # Append a line to a shell rc file exactly once, replacing any earlier
-# linux-tools completion line that pointed somewhere else. Earlier installs
+# homelab completion line that pointed somewhere else. Earlier installs
 # wrote a path into ~/.bashrc; under the release layout that path is versioned,
 # so without this every update would leave a dead line behind and add a new one.
 install_bash_completion() {  # install_bash_completion <completion-file>
@@ -491,16 +493,16 @@ install_bash_completion() {  # install_bash_completion <completion-file>
         return
     fi
 
-    if grep -q 'completion/tools\.bash' "$rc"; then
+    if grep -qE 'completion/(tools|homelab)\.bash' "$rc"; then
         local backup
-        backup="$rc.linux-tools.$(date +%Y%m%d-%H%M%S).bak"
+        backup="$rc.homelab.$(date +%Y%m%d-%H%M%S).bak"
         cp -p "$rc" "$backup"
         echo "==> Replacing a stale completion line in ~/.bashrc (backup: $backup)"
-        sed -i '/completion\/tools\.bash/d' "$rc"
-        sed -i '/^# linux-tools completion$/d' "$rc"
+        sed -i '/completion\/\(tools\|homelab\)\.bash/d' "$rc"
+        sed -i '/^# \(linux-tools\|homelab\) completion$/d' "$rc"
     fi
 
-    printf '\n# linux-tools completion\n%s\n' "$want" >> "$rc"
+    printf '\n# homelab completion\n%s\n' "$want" >> "$rc"
     echo "==> Added completion to ~/.bashrc"
 }
 
@@ -509,25 +511,26 @@ install_bash_completion() {  # install_bash_completion <completion-file>
 install_zsh_completion() {  # install_zsh_completion <completion-file>
     local comp="$1"
     local zsh_conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/zsh/conf.d"
-    local zsh_fragment="$zsh_conf_dir/00-tools-completion.zsh"
+    local zsh_fragment="$zsh_conf_dir/00-homelab-completion.zsh"
 
     [[ -d "$zsh_conf_dir" || -f "$HOME/.zshrc" ]] || return 0
 
     mkdir -p "$zsh_conf_dir"
+    rm -f "$zsh_conf_dir/00-tools-completion.zsh"
     if [[ -f "$zsh_fragment" ]] && grep -qF "$comp" "$zsh_fragment"; then
         echo "==> Completion already in $zsh_fragment"
         return
     fi
-    printf '# linux-tools completion\nautoload -Uz bashcompinit && bashcompinit\nsource "%s"\n' \
+    printf '# homelab completion\nautoload -Uz bashcompinit && bashcompinit\nsource "%s"\n' \
         "$comp" > "$zsh_fragment"
     echo "==> Wrote completion to $zsh_fragment"
 }
 
 # Exported entries made before icons were copied out of the tree point Icon= at
 # <tree>/apps/<app>/icon.<ext>. In a release install that tree is a versioned
-# directory, so the icon disappears once `tools update` prunes it. Repoint any
+# directory, so the icon disappears once `homelab update` prunes it. Repoint any
 # such entry at a stable copy taken from this tree. Runs on every install and
-# update (install.sh calls `tools.sh install`), and is a no-op once done.
+# update (install.sh calls `homelab.sh install`), and is a no-op once done.
 migrate_icon_paths() {
     local f icon app ext base
     for f in "$HOME"/.local/share/applications/*-box-*.desktop; do
@@ -555,17 +558,17 @@ cmd_install() {
     done
 
     # A release install and a git checkout can coexist on one machine — they do
-    # on the maintainer's — but exactly one of them owns ~/.local/bin/tools.
+    # on the maintainer's — but exactly one of them owns ~/.local/bin/homelab.
     # A clone never takes that over silently, or you end up running whichever
     # was installed last without knowing which one that was.
-    if ! is_release_install && [[ "$(lt_bin_owner)" == "release" && $dev -eq 0 ]]; then
+    if ! is_release_install && [[ "$(hl_bin_owner)" == "release" && $dev -eq 0 ]]; then
         cat >&2 <<EOF
-Error: $LT_BIN_LINK points at the release install
-       ($(readlink -f "$LT_BIN_LINK" 2>/dev/null))
+Error: $HL_BIN_LINK points at the release install
+       ($(readlink -f "$HL_BIN_LINK" 2>/dev/null))
 
   Installing from this checkout would take it over. If that is what you want:
 
-      ./tools.sh install --dev
+      ./homelab.sh install --dev
 
   To hand it back to the release install afterwards: re-run install.sh
 EOF
@@ -576,20 +579,20 @@ EOF
     # directory it resolves to, so both the command and the completion line
     # survive the next update. A checkout links to itself.
     local root="$SCRIPT_DIR"
-    if is_release_install && [[ -L "$LT_CURRENT_LINK" ]]; then
-        root="$LT_CURRENT_LINK"
+    if is_release_install && [[ -L "$HL_CURRENT_LINK" ]]; then
+        root="$HL_CURRENT_LINK"
     fi
 
     local bin_dir="$HOME/.local/bin"
-    local target="$bin_dir/tools"
+    local target="$bin_dir/homelab"
 
     mkdir -p "$bin_dir"
-    ln -sfn "$root/tools.sh" "$target"
-    echo "==> Linked: $target -> $root/tools.sh"
+    ln -sfn "$root/homelab.sh" "$target"
+    echo "==> Linked: $target -> $root/homelab.sh"
 
     if (( modify_rc )); then
-        install_bash_completion "$root/completion/tools.bash"
-        install_zsh_completion  "$root/completion/tools.bash"
+        install_bash_completion "$root/completion/homelab.bash"
+        install_zsh_completion  "$root/completion/homelab.bash"
     fi
 
     migrate_icon_paths
@@ -604,14 +607,14 @@ EOF
 }
 
 cmd_version() {
-    local kind; kind="$(lt_install_kind)"
-    echo "linux-tools $(lt_version)"
+    local kind; kind="$(hl_install_kind)"
+    echo "homelab $(hl_version)"
     echo "  install: $kind"
     echo "  tree:    $SCRIPT_DIR"
     if [[ -x "$TUI_BIN" ]]; then
         echo "  dashboard: built"
     else
-        echo "  dashboard: not built (run 'tools build-tui')"
+        echo "  dashboard: not built (run 'homelab build-tui')"
     fi
 }
 
@@ -641,15 +644,15 @@ cmd_update() {
 
     if (( check_only )); then
         # The two install kinds are asked two different questions, because
-        # `tools update` does two different things. A checkout's version is a
+        # `homelab update` does two different things. A checkout's version is a
         # git description, which can never equal a release tag — comparing it
         # against one reported an update every single time, and pointed at a
-        # release that `tools update` would not have installed anyway.
+        # release that `homelab update` would not have installed anyway.
         if is_release_install; then
             local current latest
-            current="$(lt_version)"
+            current="$(hl_version)"
             echo "installed: $current"
-            if ! latest="$(lt_latest_tag)"; then
+            if ! latest="$(hl_latest_tag)"; then
                 echo "latest:    could not be resolved (no releases published yet, no network, or GitHub is unreachable)"
                 return 1
             fi
@@ -657,7 +660,7 @@ cmd_update() {
             if [[ "$current" == "${latest#v}" ]]; then
                 echo "You are up to date."
             else
-                echo "Run 'tools update' to install $latest."
+                echo "Run 'homelab update' to install $latest."
             fi
             return 0
         fi
@@ -667,7 +670,7 @@ cmd_update() {
             echo "Error: $SCRIPT_DIR is neither a release install nor a git checkout" >&2
             return 1
         }
-        echo "installed: $(lt_version)"
+        echo "installed: $(hl_version)"
 
         local upstream
         if ! upstream="$(git -C "$SCRIPT_DIR" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null)"; then
@@ -684,7 +687,7 @@ cmd_update() {
         if [[ "$behind" == "0" ]]; then
             echo "You are up to date."
         else
-            echo "$behind commit(s) behind. Run 'tools update' to pull them."
+            echo "$behind commit(s) behind. Run 'homelab update' to pull them."
         fi
         return 0
     fi
@@ -692,7 +695,7 @@ cmd_update() {
     if is_release_install; then
         if ! is_managed_install; then
             echo "Error: this tree is a release tarball, but it is not the one" >&2
-            echo "       $LT_CURRENT_LINK points at, so updating it in place" >&2
+            echo "       $HL_CURRENT_LINK points at, so updating it in place" >&2
             echo "       would be a surprise. Run install.sh instead." >&2
             return 1
         fi
@@ -703,9 +706,9 @@ cmd_update() {
         # belongs to, and an update must land in that one, not in whichever the
         # environment would name.
         if [[ -n "$req_version" ]]; then
-            exec "$installer" --prefix "$LT_DATA_DIR" --version "$req_version"
+            exec "$installer" --prefix "$HL_DATA_DIR" --version "$req_version"
         fi
-        exec "$installer" --prefix "$LT_DATA_DIR"
+        exec "$installer" --prefix "$HL_DATA_DIR"
     fi
 
     # Git checkout.

@@ -6,8 +6,8 @@
 #
 # Produces, in outdir (default: dist/):
 #
-#   linux-tools-linux-amd64.tar.gz
-#   linux-tools-linux-arm64.tar.gz
+#   homelab-linux-amd64.tar.gz
+#   homelab-linux-arm64.tar.gz
 #   SHA256SUMS
 #
 # The version is deliberately NOT in the asset name. /releases/latest/download/
@@ -15,7 +15,7 @@
 # to discover the version before it can download anything. With a fixed name,
 # "latest" and a pinned tag are the same URL with a different middle, and the
 # version travels inside the tarball as the VERSION file — which is also what
-# `tools version` reports and what names the install directory.
+# `homelab version` reports and what names the install directory.
 #
 # Contents come from `git archive`, so a release contains exactly what is
 # committed at the tag: no stray build output, no local edits.
@@ -40,7 +40,7 @@ cd "$ROOT"
 VERSION="${TAG#v}"
 ARCHES=(amd64 arm64)
 
-# Paths that exist for developing linux-tools, not for running it.
+# Paths that exist for developing homelab, not for running it.
 EXCLUDE=(.github .claude .codex .firecrawl)
 
 command -v go &>/dev/null || { echo "error: go is required to build the dashboard" >&2; exit 1; }
@@ -63,14 +63,14 @@ for path in "${EXCLUDE[@]}"; do
     rm -rf "${STAGE:?}/tree/${path}"
 done
 
-# The marker that makes this a release install: it switches `tools` over to the
+# The marker that makes this a release install: it switches `homelab` over to the
 # versioned layout, stops the dashboard being rebuilt from source, and is what
-# `tools version` prints.
+# `homelab version` prints.
 printf '%s\n' "$VERSION" > "$STAGE/tree/VERSION"
 
 # ── 2. The dashboard, one static binary per arch ─────────────────────────────
 
-# CGO_ENABLED=0 is not optional here any more than it is in tools.sh: it is what
+# CGO_ENABLED=0 is not optional here any more than it is in homelab.sh: it is what
 # makes the binary run on a host whose libc nobody asked about.
 for arch in "${ARCHES[@]}"; do
     say "Building the dashboard for linux/$arch"
@@ -80,7 +80,7 @@ for arch in "${ARCHES[@]}"; do
     # uncommitted edit ship as a binary that no source in the tarball produces.
     ( cd "$STAGE/tree/tui" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" \
         go build -trimpath -ldflags "-s -w -X main.version=$VERSION" \
-        -o "$STAGE/tools-tui-$arch" . )
+        -o "$STAGE/homelab-tui-$arch" . )
 done
 
 # ── 3. One tarball per arch ──────────────────────────────────────────────────
@@ -91,13 +91,13 @@ SOURCE_DATE="$(git log -1 --format=%cI HEAD)"
 TAR_FLAGS=(--owner=0 --group=0 --numeric-owner --sort=name --mtime="$SOURCE_DATE")
 
 for arch in "${ARCHES[@]}"; do
-    say "Packaging linux-tools-linux-$arch.tar.gz"
+    say "Packaging homelab-linux-$arch.tar.gz"
     rm -rf "$STAGE/pkg"
     cp -a "$STAGE/tree" "$STAGE/pkg"
-    install -m 0755 "$STAGE/tools-tui-$arch" "$STAGE/pkg/tui/tools-tui"
-    tar -czf "$OUT/linux-tools-linux-$arch.tar.gz" \
+    install -m 0755 "$STAGE/homelab-tui-$arch" "$STAGE/pkg/tui/homelab-tui"
+    tar -czf "$OUT/homelab-linux-$arch.tar.gz" \
         "${TAR_FLAGS[@]}" \
-        --transform "s,^pkg,linux-tools," \
+        --transform "s,^pkg,homelab," \
         -C "$STAGE" pkg
 done
 
@@ -107,5 +107,5 @@ say "Writing SHA256SUMS"
 ( cd "$OUT" && sha256sum ./*.tar.gz | sed 's|\./||' > SHA256SUMS )
 
 echo
-say "linux-tools $VERSION"
+say "homelab $VERSION"
 ( cd "$OUT" && ls -lh -- *.tar.gz SHA256SUMS | sed 's/^/    /' )

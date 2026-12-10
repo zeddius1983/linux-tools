@@ -26,14 +26,14 @@ sudo pacman -S nvidia-container-toolkit          # CachyOS / Arch
 sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
 ```
 
-Without `/etc/cdi/nvidia.yaml`, `tools setup` fails at container-create time with
+Without `/etc/cdi/nvidia.yaml`, `homelab setup` fails at container-create time with
 podman's `no such device nvidia.com/gpu=all`. Do **not** use
 `distrobox create --nvidia` on this host — it hangs in a driver-remount loop.
 
 ## Install
 
 ```bash
-tools setup nvbandwidth
+homelab setup nvbandwidth
 ```
 
 ## Usage
@@ -302,5 +302,5 @@ plug-and-play). Key confirmations relevant to a 2×3090 box:
 - Both binaries are compiled for CUDA architectures `75;80;86;89;90` (Turing →
   Hopper) — `nvbandwidth` via `CMAKE_CUDA_ARCHITECTURES`, `p2pBandwidthLatencyTest`
   via matching `-gencode` flags. To target a newer/older GPU, edit both in the
-  Dockerfile and re-run `tools setup nvbandwidth`.
+  Dockerfile and re-run `homelab setup nvbandwidth`.
 - No persistent storage — the tool is stateless; output goes to stdout.

@@ -15,9 +15,9 @@ container, and exported to the host application menu.
 ## Install
 
 ```bash
-tools setup orca                          # newest desktop release
-tools setup orca ORCA_RELEASE=v1.4.244    # a specific release
-tools help orca                           # list the releases on offer
+homelab setup orca                          # newest desktop release
+homelab setup orca ORCA_RELEASE=v1.4.244    # a specific release
+homelab help orca                           # list the releases on offer
 ```
 
 The dashboard asks for the release on a picker page, with each release's notes
@@ -93,18 +93,18 @@ is saved, and noninteractive commands continue to use pipes.
 
 ## Updating
 
-Rerun `tools setup orca`, optionally with `ORCA_RELEASE=`, to move to another
+Rerun `homelab setup orca`, optionally with `ORCA_RELEASE=`, to move to another
 release. Your settings and worktrees are kept (see below).
 
 Orca checks for new releases itself and shows **Update Available**. On a `.deb`
 install, its **Update** button downloads the package and installs it with
-`sudo apt install` *inside the box*. That works, but the next `tools setup` puts
-back the release you picked, so use `tools setup orca` instead.
+`sudo apt install` *inside the box*. That works, but the next `homelab setup` puts
+back the release you picked, so use `homelab setup orca` instead.
 
 ## Storage
 
 Distrobox shares your host `$HOME`, so Orca's state lives where it would on a
-native install and survives `tools setup` rebuilds:
+native install and survives `homelab setup` rebuilds:
 
 | Path | Contents |
 |---|---|
@@ -125,7 +125,7 @@ native install and survives `tools setup` rebuilds:
 - **Terminals outlive the window.** Orca keeps its terminals, and the agents
   in them, in a background daemon that keeps running after you close the window
   or choose Quit. The tray icon above shows that and can stop it, as can
-  **Quit Completely…** in Orca's menu. `tools setup orca` and `tools rm orca` stop Orca and the
+  **Quit Completely…** in Orca's menu. `homelab setup orca` and `homelab rm orca` stop Orca and the
   daemon before removing the box, so they end every Orca terminal session. Run
   them from the host or from another box's terminal, not from inside Orca.
 - **GitHub CLI.** `gh` is in the image for Orca's Tasks view and per-worktree
@@ -133,7 +133,7 @@ native install and survives `tools setup` rebuilds:
   host (or in any box) also covers Orca.
 - **With in-box terminals, toolchains installed only on the host are not on the
   box's `PATH`.** Install what agents need with `distrobox enter orca-box -- sudo apt install …` (that
-  lasts until the next `tools setup`), or use `dev-toolbox`.
+  lasts until the next `homelab setup`), or use `dev-toolbox`.
 - **File associations.** The package registers Orca for Markdown, CSV and TSV
   files. Those are removed from the exported entry so Orca doesn't take over
   opening Markdown on the host; the `orca://` link handler is kept.
