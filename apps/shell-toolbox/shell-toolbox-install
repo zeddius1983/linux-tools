@@ -50,19 +50,22 @@ cleanup_absent() {
 # ─── Cleanup deselected tools ─────────────────────────────────────────────────
 
 step "Cleaning up deselected tools"
-has_tool zsh-syntax-highlighting \
-    || { rm -rf "$PLUGINS_DIR/zsh-syntax-highlighting" && echo "  removed zsh-syntax-highlighting plugin"; } 2>/dev/null || true
-has_tool zsh-autosuggestions \
-    || { rm -rf "$PLUGINS_DIR/zsh-autosuggestions" && echo "  removed zsh-autosuggestions plugin"; } 2>/dev/null || true
+if ! has_tool zsh-syntax-highlighting && [[ -d "$PLUGINS_DIR/zsh-syntax-highlighting" ]]; then
+    rm -rf "$PLUGINS_DIR/zsh-syntax-highlighting" && echo "  removed zsh-syntax-highlighting plugin"
+fi
+if ! has_tool zsh-autosuggestions && [[ -d "$PLUGINS_DIR/zsh-autosuggestions" ]]; then
+    rm -rf "$PLUGINS_DIR/zsh-autosuggestions" && echo "  removed zsh-autosuggestions plugin"
+fi
 cleanup_absent fzf        fzf       10-fzf.zsh
 cleanup_absent bat        bat       11-bat.zsh
 cleanup_absent eza        eza       12-eza.zsh
 cleanup_absent zoxide     zoxide    13-zoxide.zsh
 # atuin may land in ~/.atuin/bin/ (old installs) or $BIN_DIR (new installs)
 if ! has_tool atuin; then
-    rm -f "$HOME/.atuin/bin/atuin" "$BIN_DIR/atuin"
-    rm -f "$CONF_DIR/14-atuin.zsh"
-    echo "  removed atuin"
+    if [[ -e "$HOME/.atuin/bin/atuin" || -e "$BIN_DIR/atuin" || -e "$CONF_DIR/14-atuin.zsh" ]]; then
+        rm -f "$HOME/.atuin/bin/atuin" "$BIN_DIR/atuin" "$CONF_DIR/14-atuin.zsh"
+        echo "  removed atuin"
+    fi
 fi
 cleanup_absent direnv     direnv    15-direnv.zsh
 cleanup_absent glow       glow      16-glow.zsh
@@ -136,20 +139,30 @@ step "Installing zsh on host"
 if zsh_path=$(distrobox-host-exec bash -lc 'command -v zsh' 2>/dev/null); then
     echo "  zsh already installed: $zsh_path"
 else
-    os_id=$(distrobox-host-exec bash -c \
-        'source /etc/os-release 2>/dev/null && echo "${ID:-unknown}"')
+    os_info=$(distrobox-host-exec bash -c \
+        'source /etc/os-release 2>/dev/null && printf "%s|%s" "${ID:-unknown}" "${ID_LIKE:-}"')
+    os_id="${os_info%%|*}"
+    os_like="${os_info#*|}"
     case "$os_id" in
         ubuntu|debian|linuxmint|pop)
             distrobox-host-exec sudo apt-get install -y zsh ;;
         fedora|rhel|centos|rocky|almalinux)
             distrobox-host-exec sudo dnf install -y zsh ;;
-        arch|manjaro|endeavouros)
+        arch|cachyos|manjaro|endeavouros)
             distrobox-host-exec sudo pacman -S --noconfirm zsh ;;
         opensuse*|sles)
             distrobox-host-exec sudo zypper install -y zsh ;;
         *)
-            echo "  Unknown OS '$os_id'. Install zsh manually, then re-run." >&2
-            exit 1 ;;
+            if [[ " $os_like " == *" arch "* ]]; then
+                distrobox-host-exec sudo pacman -S --noconfirm zsh
+            elif [[ " $os_like " == *" ubuntu "* || " $os_like " == *" debian "* ]]; then
+                distrobox-host-exec sudo apt-get install -y zsh
+            elif [[ " $os_like " == *" fedora "* || " $os_like " == *" rhel "* ]]; then
+                distrobox-host-exec sudo dnf install -y zsh
+            else
+                echo "  Unknown OS '$os_id'. Install zsh manually, then re-run." >&2
+                exit 1
+            fi ;;
     esac
 fi
 

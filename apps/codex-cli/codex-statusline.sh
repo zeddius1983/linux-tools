@@ -145,7 +145,7 @@ IFS=$'\x1f' read -r \
                  | if . == null then "" else ((. + 0.5) | floor | tostring) end),
               ($u.rate_limits.primary.resets_at // "" | tostring),
               ($u.rate_limits.secondary.resets_at // "" | tostring)
-            ] | join("")
+            ] | join("\u001f")
         ' 2>/dev/null
     fi
 )"
@@ -232,7 +232,6 @@ cache_icon=$'\uf0a0'  # nf-fa-hdd_o
 ctx_icon=$'\uf0e4'    # nf-fa-dashboard, reused for context window
 clock_icon=$'\uf017'  # nf-fa-clock_o
 pr_icon=$'\uf407'     # nf-oct-git_pull_request
-agent_icon=$'\uf085'  # nf-fa-cogs
 ahead_icon=$'\u21e1'  # matches starship's git_status ahead marker
 behind_icon=$'\u21e3'
 dirty_icon=$'\u25cf'  # tracked changes (staged / modified / conflicted)
@@ -332,6 +331,8 @@ if [[ -n "$vcs_raw" ]]; then
     (( vcs_behind > 0 ))    && vcs_status+=" ${behind_icon}${vcs_behind}"
 fi
 
+read -r now time_str <<< "$(date +'%s %H:%M:%S')"
+
 # --- pr: colour by review state.
 #
 # The Claude Code script gets the PR from its stdin JSON; Codex provides
@@ -345,18 +346,20 @@ if [[ -n "$vcs_branch" ]] && command -v gh >/dev/null 2>&1; then
     pr_key="$cwd@$vcs_branch"
     pr_line=""
     if [[ -r "$pr_cache" ]]; then
-        pr_age=$(( $(date +%s) - $(stat -c %Y "$pr_cache" 2>/dev/null || echo 0) ))
+        pr_age=$(( now - $(stat -c %Y "$pr_cache" 2>/dev/null || echo 0) ))
         (( pr_age < 90 )) && pr_line=$(grep -m1 -F "$pr_key"$'\x1f' "$pr_cache" 2>/dev/null)
     fi
     if [[ -z "$pr_line" ]]; then
         pr_json=$(cd "$cwd" && timeout 5 gh pr view --json number,url,reviewDecision 2>/dev/null)
         if [[ -n "$pr_json" ]]; then
             pr_line="$pr_key"$'\x1f'$(jq -r '[(.number|tostring), .url,
-                (.reviewDecision // "" | ascii_downcase)] | join("")' <<< "$pr_json")
+                (.reviewDecision // "" | ascii_downcase)] | join("\u001f")' <<< "$pr_json")
         else
             pr_line="$pr_key"$'\x1f\x1f\x1f'
         fi
-        printf '%s\n' "$pr_line" > "$pr_cache" 2>/dev/null || true
+        pr_tmp="${pr_cache}.$$"
+        printf '%s\n' "$pr_line" > "$pr_tmp" 2>/dev/null && mv -f "$pr_tmp" "$pr_cache" 2>/dev/null \
+            || rm -f "$pr_tmp" 2>/dev/null || true
     fi
     IFS=$'\x1f' read -r _ pr_number pr_url pr_state <<< "$pr_line"
 fi
@@ -375,8 +378,6 @@ context=""
 if [[ -n "${SSH_CONNECTION:-}" || "$EUID" -eq 0 ]]; then
     context="$(whoami)@$(hostname -s)"
 fi
-
-read -r now time_str <<< "$(date +'%s %H:%M:%S')"
 
 # ---- assemble left side ----
 line="#[fg=${c_orange},bg=default]${cap_l}#[bg=${c_orange},fg=${c_fg0}] ${os_icon} "

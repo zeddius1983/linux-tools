@@ -188,7 +188,7 @@ resolve_latest_tag() {
         url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$RELEASES_URL/latest" 2>/dev/null)" || return 1
     else
         url="$(wget -q -S --max-redirect=5 --spider "$RELEASES_URL/latest" 2>&1 \
-               | awk '/^[[:space:]]*Location:/ { print $2 }' | tail -1)" || return 1
+               | awk '/^[[:space:]]*[Ll]ocation:/ { sub(/\r$/, "", $2); print $2 }' | tail -1)" || return 1
     fi
     [[ "$url" == */releases/tag/* ]] || return 1
     printf '%s\n' "${url##*/releases/tag/}"
@@ -350,6 +350,8 @@ main() {
     local version
     version="$(tr -d '[:space:]' < "$tmp/tree/VERSION")"
     [[ -n "$version" ]] || die "tarball has an empty VERSION file"
+    [[ "$version" =~ ^[0-9A-Za-z._-]+$ && "$version" != .* ]] \
+        || die "invalid VERSION in tarball: $version"
 
     local dest="$VERSIONS_DIR/$version"
     if [[ -d "$dest" ]]; then

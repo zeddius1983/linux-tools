@@ -45,14 +45,17 @@ var (
 // A README with no badge row comes back untouched and with no badges, so apps
 // that predate the convention still render normally.
 func extractBadges(md string) (string, []badge) {
-	loc := badgeBlockRe.FindStringIndex(md)
+	var loc []int
+	for _, m := range badgeBlockRe.FindAllStringIndex(md, -1) {
+		if strings.Contains(md[m[0]:m[1]], "img.shields.io") {
+			loc = m
+			break
+		}
+	}
 	if loc == nil {
 		return md, nil
 	}
 	block := md[loc[0]:loc[1]]
-	if !strings.Contains(block, "img.shields.io") {
-		return md, nil
-	}
 
 	var badges []badge
 	for _, tag := range badgeImgRe.FindAllString(block, -1) {

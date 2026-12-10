@@ -1,3 +1,5 @@
+Binaries → ~/.local/bin   Config → ~/.config/zsh/   Shell → ~/.zshrc
+
 Next steps:
   1. Change your default shell:  chsh -s $(which zsh)
   2. Log out and back in (or open a new terminal).

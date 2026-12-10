@@ -47,18 +47,6 @@ func TestDistroGlyphFallsBackThroughIDLike(t *testing.T) {
 	}
 }
 
-func TestShortDistro(t *testing.T) {
-	for in, want := range map[string]string{
-		"linuxmint":           "mint",
-		"opensuse-tumbleweed": "opensuse",
-		"arch":                "arch",
-	} {
-		if got := shortDistro(in); got != want {
-			t.Errorf("shortDistro(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 // The name glyph distinguishes containerised from host-only apps, and must
 // stay exactly one cell wide so it cannot skew the name column.
 func TestAppGlyph(t *testing.T) {

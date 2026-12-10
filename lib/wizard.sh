@@ -315,7 +315,7 @@ _wizard_buildarg_values() {
     rel_val="$(sed -n 's/^releases|//p' "$page" | tr -d '\r' | head -1)"
     tag_match="$(sed -n 's/^tag-match|//p' "$page" | tr -d '\r' | head -1)"
     if [[ -n "$items_cmd" ]]; then
-        timeout 20 bash -c "$items_cmd" 2>/dev/null
+        timeout 20 bash -c "$items_cmd" 2>/dev/null || true
     elif [[ -n "$rel_val" ]]; then
         rel_repo="${rel_val%%|*}"
         [[ "$rel_val" == *"|"* ]] && rel_count="${rel_val#*|}"
@@ -326,7 +326,7 @@ _wizard_buildarg_values() {
         github_curl --max-time 20 \
             "https://api.github.com/repos/${rel_repo}/releases?per_page=${per_page}" 2>/dev/null \
             | grep -o '"tag_name": *"[^"]*"' | sed 's/.*"\([^"]*\)"$/\1/' \
-            | grep -E -- "${tag_match:-.}" | head -n "${rel_count:-10}"
+            | grep -E -- "${tag_match:-.}" | head -n "${rel_count:-10}" || true
     fi
     sed -n 's/^extra|//p' "$page" | tr -d '\r' | cut -d'|' -f1
 }
@@ -466,7 +466,7 @@ _wizard_apply_packages() {
     local app="$1" page="$2" selected_str="${3:-}"
     local -a selected_arr=()
     [[ -n "$selected_str" ]] && read -ra selected_arr <<< "$selected_str"
-    local box tools_str="" installer
+    local box tools_str="" installer s
     box="$(box_name "$app")"
     installer="${app%-box}-install"
     for s in "${selected_arr[@]+"${selected_arr[@]}"}"; do tools_str+=" $s"; done

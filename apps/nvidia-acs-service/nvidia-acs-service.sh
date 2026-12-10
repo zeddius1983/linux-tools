@@ -32,11 +32,11 @@ fi
 changed=0
 for gpu in "${gpus[@]}"; do
     dev=$(realpath "/sys/bus/pci/devices/$gpu" 2>/dev/null) || continue
-    # Walk the sysfs ancestry upward: every parent directory named 0000:* is a
-    # bridge on the path from the root complex down to this GPU.
-    while [[ $dev == *0000:* ]]; do
+    # Walk the sysfs ancestry upward: every parent directory named <domain>:<bus>:...
+    # is a bridge on the path from the root complex down to this GPU.
+    while [[ $dev =~ /[0-9a-fA-F]{4,}:[0-9a-fA-F]{2}: ]]; do
         bdf=$(basename "$dev")
-        if [[ $bdf == 0000:* ]] && setpci -s "$bdf" ECAP_ACS+0x6.w >/dev/null 2>&1; then
+        if [[ $bdf =~ ^[0-9a-fA-F]{4,}:[0-9a-fA-F]{2}: ]] && setpci -s "$bdf" ECAP_ACS+0x6.w >/dev/null 2>&1; then
             cur=$(setpci -s "$bdf" ECAP_ACS+0x6.w)
             if [[ $cur != 0000 ]]; then
                 setpci -s "$bdf" ECAP_ACS+0x6.w=0000

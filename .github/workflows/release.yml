@@ -29,7 +29,7 @@ jobs:
       - name: verify
         run: |
           shellcheck --severity=warning -e SC1091 \
-            tools.sh install.sh lib/*.sh scripts/*.sh completion/tools.bash \
+            tools.sh install.sh lib/*.sh lib/distrobox-deps/*.sh scripts/*.sh completion/tools.bash \
             apps/gpu-unlock/gpu_unlock apps/gpu-unlock/gpu-unlock-{build,host} \
             apps/gpu-unlock/image-setup apps/gpu-unlock/boot/initramfs-* \
             apps/gpu-unlock/common.sh apps/gpu-unlock/host-bootstrap \
@@ -41,7 +41,12 @@ jobs:
           bash ./scripts/test-gpu-unlock-transfer.sh
           python3 ./scripts/test-gpu-unlock-benchmark.py
           ./apps/strata/test-config-migrate.sh
-          cd tui && go vet ./... && go test ./...
+          cd tui
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "not gofmt'd:"; echo "$unformatted"; exit 1
+          fi
+          go vet ./... && go test ./...
 
       - name: package
         run: ./scripts/package.sh "${GITHUB_REF_NAME}" dist

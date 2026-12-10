@@ -228,7 +228,7 @@ class Tray:
         self.item_status.set_label(label)
         self.item_toggle.set_label("Stop server" if running else "Start server")
         self.item_open.set_sensitive(running)
-        self.indicator.set_label("" if running else "", "ComfyUI")
+        self.indicator.set_label("", "ComfyUI")
         return True  # keep the timeout armed
 
     def set_busy(self, busy, label=None):
@@ -325,17 +325,17 @@ class Tray:
 
     def start(self):
         os.makedirs(os.path.dirname(LOG_FILE), exist_ok=True)
-        log = open(LOG_FILE, "ab")
         # start_new_session detaches it from the tray, so quitting the tray does
         # not take the server with it. Signal dispositions are left at their
         # defaults, which is what keeps the server killable with SIGINT -- see
         # the `set -m` note in comfyui-app.
-        self.proc = subprocess.Popen(
-            ["/usr/bin/comfyui"],
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
+        with open(LOG_FILE, "ab") as log:
+            self.proc = subprocess.Popen(
+                ["/usr/bin/comfyui"],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
         self.set_busy(True, "Server: starting…")
         self.start_deadline = time.monotonic() + START_TIMEOUT
         GLib.timeout_add_seconds(2, self._await_start)

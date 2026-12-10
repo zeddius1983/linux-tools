@@ -46,9 +46,9 @@ errors=0
 legacy=0
 stale=0
 
-fail()   { printf 'error: %s: %s\n'  "$1" "$2" >&2; ((errors++)); }
-excuse() { printf 'legacy: %s: %s\n' "$1" "$2";     ((legacy++)); }
-note()   { printf 'stale:  %s: %s\n' "$1" "$2";     ((stale++)); }
+fail()   { printf 'error: %s: %s\n'  "$1" "$2" >&2; ((++errors)); }
+excuse() { printf 'legacy: %s: %s\n' "$1" "$2";     ((++legacy)); }
+note()   { printf 'stale:  %s: %s\n' "$1" "$2";     ((++stale)); }
 
 in_list() {  # in_list <needle> <list...>
     local needle="$1"; shift

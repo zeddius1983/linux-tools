@@ -109,6 +109,7 @@ would be cut short by its own resets.
 | `PgDn` / `PgUp` | scroll the README panel |
 | `n` | switch the panel between the README and release notes — it opens on the notes when the app has a newer release (see [Update check](#update-check)) |
 | wheel | scroll the pane under the pointer — README on the right, app list on the left |
+| click | open a README web link in the default browser |
 | `/` | filter within the category |
 | `⏎` / `s` | setup — the primary action: wizard, then the review screen |
 | `b` `c` | build · create (wizard first when the app has pages for them) |
@@ -315,8 +316,7 @@ footer stops offering `PgDn`/`PgUp` when there is nothing to scroll.
 Shows only the rendered `apps/<name>/README.md` — image and box state live in
 the table columns, so repeating them here would just cost README rows. Rendered
 with Glamour, cached per app and width, scrollable. Apps without a README show a
-placeholder — currently 9 of 23 apps have none, even though `AGENTS.md`
-requires one.
+placeholder.
 
 ## Running from inside a container
 
@@ -334,8 +334,8 @@ Each app carries a one-cell glyph beside its name saying where it runs:
 
 | App kind | Glyph |
 |---|---|
-| containerised (20 of 23) | Docker (`--ascii`: `◆`) |
-| host-only (`shell-toolbox`, `nvidia-acs-service`, `nvidia-cdi-service`) | the host distro's logo, e.g. Mint (`--ascii`: `⌂`) |
+| containerised | Docker (`--ascii`: `◆`) |
+| host-only (e.g. `shell-toolbox`, `nvidia-acs-service`, `nvidia-cdi-service`) | the host distro's logo, e.g. Mint (`--ascii`: `⌂`) |
 
 ## Update check
 
@@ -467,8 +467,15 @@ appended alphabetically.
 | `apps.go` | app discovery, categories, podman/distrobox state |
 | `wizard.go` | parser for the wizard page format |
 | `wizardui.go` | wizard session: pages, review screen, state hand-off |
-| `state.go` | state file rendering and shell quoting |
-| `info.go` | README panel (Glamour), cached per app and width |
+| `state.go` | state file rendering, cache paths, atomic cache writes |
+| `info.go` | README and notes panel (Glamour), cached per app and width |
+| `badges.go` | compatibility badge extraction and two-tone pill rendering |
+| `links.go` | OSC 8 hyperlink hit-testing and browser launch for README clicks |
+| `releases.go` | GitHub release/notes fetching for `.buildarg` pages |
+| `notes.go` | release-notes rendering for the info panel |
+| `installed.go` | install record loading and version track comparison |
+| `updates.go` | background per-app update checks and caching |
+| `version.go` | self-update check for release installs and footer label |
 | `icons.go` | glyph sets, including the `--ascii` fallback |
 | `platform.go` | host distro detection and platform glyphs |
 | `host.go` | routing commands through `distrobox-host-exec` |

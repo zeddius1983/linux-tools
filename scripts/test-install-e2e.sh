@@ -30,6 +30,11 @@ cd "$ROOT"
 
 OLD="2026.08.1"
 NEW="2026.09.1"
+case "$(uname -m)" in
+    x86_64|amd64)  ARCH="amd64" ;;
+    aarch64|arm64) ARCH="arm64" ;;
+    *) echo "Unsupported arch: $(uname -m)" >&2; exit 1 ;;
+esac
 
 WORK="$(mktemp -d)"
 PREFIX="$WORK/prefix"
@@ -85,7 +90,7 @@ grep -q "$MARKER" "$DIRTIED" || bad "could not plant the marker — has tui/main
 
 ./scripts/package.sh "v$NEW" "$WORK/dist-dirty" >/dev/null
 mkdir -p "$WORK/dirty"
-tar -xzf "$WORK/dist-dirty/linux-tools-linux-amd64.tar.gz" -C "$WORK/dirty" --strip-components=1
+tar -xzf "$WORK/dist-dirty/linux-tools-linux-${ARCH}.tar.gz" -C "$WORK/dirty" --strip-components=1
 
 # Both files must exist before anything is concluded from them. A grep against
 # a missing path exits non-zero, which reads exactly like "marker absent" — so
@@ -229,7 +234,7 @@ grep -q "latest:    v$NEW" <<<"$out" && ok "reports the latest version" \
     || bad "does not report the latest version"
 
 step "A corrupted download is refused"
-printf 'not a tarball' >> "$SERVE/download/v$NEW/linux-tools-linux-amd64.tar.gz"
+printf 'not a tarball' >> "$SERVE/download/v$NEW/linux-tools-linux-${ARCH}.tar.gz"
 if ./install.sh --prefix "$PREFIX" --version "v$NEW" --force --no-modify-rc --skip-checks \
         >"$WORK/log5" 2>&1; then
     bad "installed a tarball whose checksum does not match"

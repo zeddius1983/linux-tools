@@ -1,6 +1,6 @@
-APPS := $(notdir $(wildcard apps/*))
+APPS := $(notdir $(patsubst %/,%,$(wildcard apps/*/)))
 
-.PHONY: help $(addprefix setup-,$(APPS)) $(addprefix build-,$(APPS)) $(addprefix rm-,$(APPS))
+.PHONY: help $(addprefix setup-,$(APPS)) $(addprefix build-,$(APPS)) $(addprefix export-,$(APPS)) $(addprefix rm-,$(APPS))
 
 help:
 	@echo "Usage:"

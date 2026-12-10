@@ -13,7 +13,11 @@ box_name()   { echo "$1-box"; }
 require_runtime() {
     [[ -n "${RUNTIME:-}" ]] && return 0
     echo "Error: neither podman nor docker found." >&2
-    echo "       podman: https://podman.io/docs/installation" >&2
+    if [[ -f /run/.containerenv ]]; then
+        echo "       running inside a container; invoke via 'distrobox-host-exec tools ...' or from the host." >&2
+    else
+        echo "       podman: https://podman.io/docs/installation" >&2
+    fi
     exit 1
 }
 
@@ -146,7 +150,7 @@ require_app() {
 # unaffected.
 host_distro_family() {
     local ids
-    ids=$(bash -c 'source /etc/os-release 2>/dev/null && echo "${ID:-} ${ID_LIKE:-}"')
+    ids="$( (ID=""; ID_LIKE=""; source /etc/os-release 2>/dev/null && printf '%s %s' "${ID:-}" "${ID_LIKE:-}") || true )"
     if [[ "$ids" == *arch* ]]; then
         echo "arch"
     else
@@ -157,6 +161,7 @@ host_distro_family() {
 # ── Terminal detection ───────────────────────────────────────────────────────
 
 pick_terminal() {
+    local t
     for t in ghostty kitty alacritty gnome-terminal xfce4-terminal mate-terminal konsole xterm; do
         command -v "$t" &>/dev/null && echo "$t" && return
     done
@@ -172,6 +177,21 @@ terminal_exec_prefix() {
 }
 
 # ── Desktop helpers ──────────────────────────────────────────────────────────
+
+trim() {
+    local s="$1"
+    s="${s#"${s%%[![:space:]]*}"}"
+    s="${s%"${s##*[![:space:]]}"}"
+    printf '%s' "$s"
+}
+
+sed_escape_repl() {
+    local s="$1"
+    s="${s//\\/\\\\}"
+    s="${s//&/\\&}"
+    s="${s//|/\\|}"
+    printf '%s' "$s"
+}
 
 desktop_escape() {
     local s="${1//\\/\\\\}"
@@ -223,7 +243,8 @@ resolve_icon() {
     if [[ -n "$icon_src" ]]; then
         mkdir -p "$icon_dir"
         local extracted="$icon_dir/${box}-${name}.png"
-        distrobox enter "$box" -- cp "$icon_src" "$extracted" 2>/dev/null \
-            && printf '%s' "$extracted"
+        if distrobox enter "$box" -- cp "$icon_src" "$extracted" 2>/dev/null; then
+            printf '%s' "$extracted"
+        fi
     fi
 }
