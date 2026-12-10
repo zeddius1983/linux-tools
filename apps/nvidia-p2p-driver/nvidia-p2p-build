@@ -30,7 +30,7 @@ fi
 # past it, a freshly built module would refuse to load and break the GPU. Refuse
 # to build in that case (best-effort: skipped if we can't read the host version).
 fork_ver="$(grep -m1 -oE '[0-9]+\.[0-9]+\.[0-9]+' "$SRC/version.mk" 2>/dev/null || true)"
-host_ver="$(distrobox-host-exec cat /sys/module/nvidia/version 2>/dev/null | tr -d '[:space:]' || true)"
+host_ver="$(tr -d '[:space:]' < /run/host/sys/module/nvidia/version 2>/dev/null || true)"
 echo "==> Patched module targets driver ${fork_ver:-unknown}; host loaded driver ${host_ver:-unknown}"
 if [[ -n "$fork_ver" && -n "$host_ver" && "$fork_ver" != "$host_ver" ]]; then
     echo "!! DRIVER MISMATCH: patched module ($fork_ver) != host driver ($host_ver)." >&2
@@ -54,9 +54,10 @@ fi
 # /usr/src + /lib/modules are mounted read-only so we can't rebuild it — instead
 # stage just the missing libs from the host root (/run/host) into a scratch dir.
 OBJTOOL="${KBUILD}/tools/objtool/objtool"
+LIBDIR=""
+trap '[[ -n "${LIBDIR:-}" ]] && rm -rf "$LIBDIR"' EXIT
 if [[ -x "$OBJTOOL" ]]; then
-    LIBDIR="$HOME/.local/nvidia-p2p-libs"
-    mkdir -p "$LIBDIR"
+    LIBDIR="$(mktemp -d)"
     MISSING="$(ldd "$OBJTOOL" 2>/dev/null | awk '/not found/ {print $1}')"
     for lib in $MISSING; do
         for hostdir in /run/host/usr/lib /run/host/usr/lib64 /run/host/lib; do

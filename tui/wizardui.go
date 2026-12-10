@@ -61,8 +61,10 @@ type wizardSession struct {
 	// Release-notes panel: scroll offset for the highlighted item, and the
 	// rendered markdown cached per (tag, width) — glamour is slow enough that
 	// re-rendering on every keypress is visible.
-	notesTop   int
-	notesCache map[string]string
+	notesTop    int
+	notesCache  map[string]string
+	lastWheelAt time.Time
+	lastWheelUp bool
 }
 
 // wizItemsMsg carries the result of a .buildarg page's item lookup.
@@ -308,7 +310,7 @@ func (w *wizardSession) focus() {
 	w.cursor = 0
 	w.notesTop = 0
 	if p := w.page(); p != nil && !p.multi() && p.radio < len(p.items) {
-		w.cursor = maxInt(p.radio, 0)
+		w.cursor = max(p.radio, 0)
 	}
 }
 
@@ -473,7 +475,9 @@ func (m *model) wizardUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// The source lists the preferred value first — the newest release, or
 		// whatever items-cmd printed at the top; it is the default.
 		p.radio = 0
-		w.notesTop = 0
+		if msg.page == w.pageIndex() {
+			w.notesTop = 0
+		}
 		return m, nil
 
 	case tea.KeyPressMsg:
@@ -494,12 +498,19 @@ func (m *model) wizardUpdate(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Elsewhere it moves the cursor, the same as j/k. Toggling still takes a
 		// deliberate keypress: a wheel click is too easy to fire by accident on
 		// a screen where every row changes what gets installed.
-		switch msg.Button {
-		case tea.MouseWheelUp:
-			return m.wizardKey("k")
-		case tea.MouseWheelDown:
-			return m.wizardKey("j")
+		up := msg.Button == tea.MouseWheelUp
+		if !up && msg.Button != tea.MouseWheelDown {
+			return m, nil
 		}
+		now := time.Now()
+		if up == w.lastWheelUp && now.Sub(w.lastWheelAt) < wheelNotch {
+			return m, nil
+		}
+		w.lastWheelAt, w.lastWheelUp = now, up
+		if up {
+			return m.wizardKey("k")
+		}
+		return m.wizardKey("j")
 	}
 	return m, nil
 }
@@ -560,7 +571,7 @@ func (m *model) wizardKey(k string) (tea.Model, tea.Cmd) {
 	case "g", "home":
 		w.cursor, w.notesTop = 0, 0
 	case "end":
-		w.cursor, w.notesTop = maxInt(n-1, 0), 0
+		w.cursor, w.notesTop = max(n-1, 0), 0
 	case "[":
 		w.switchView(-1)
 	case "]":
@@ -656,7 +667,7 @@ func (m *model) wizardView() string {
 	b.WriteString(styTabOn.Render(" "+w.app.Label()+" ") +
 		styDesc.Render("  Wizard · "+w.action) + "\n")
 	b.WriteString(m.wizardTabsView() + "\n")
-	b.WriteString(styBorder.Render(strings.Repeat("─", m.w)) + "\n\n")
+	b.WriteString(styBorder.Render(strings.Repeat("─", max(m.w, 0))) + "\n\n")
 
 	if w.stage == stageConfirm {
 		b.WriteString(m.wizardConfirmBody())
@@ -664,7 +675,7 @@ func (m *model) wizardView() string {
 		b.WriteString(m.wizardPageBody())
 	}
 
-	b.WriteString("\n" + styBorder.Render(strings.Repeat("─", m.w)) + "\n")
+	b.WriteString("\n" + styBorder.Render(strings.Repeat("─", max(m.w, 0))) + "\n")
 	b.WriteString(m.wizardKeys())
 	return b.String()
 }
@@ -794,20 +805,8 @@ func (m *model) wizardPageBody() string {
 		return b.String()
 	}
 
-	// Same two-pane construction as the dashboard: the divider is a column of
-	// its own, because JoinHorizontal pads a single-line element rather than
-	// repeating it down the block.
 	notes := m.wizardNotesView(notesW)
-	rows := maxInt(strings.Count(list, "\n")+1, strings.Count(notes, "\n")+1)
-	divider := make([]string, rows)
-	for i := range divider {
-		divider[i] = styBorder.Render(" │ ")
-	}
-	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top,
-		lipgloss.NewStyle().Width(listW).Render(list),
-		strings.Join(divider, "\n"),
-		notes,
-	))
+	b.WriteString(renderTwoPanes(list, notes, listW))
 	return b.String()
 }
 
@@ -847,9 +846,9 @@ func (m *model) wizardItemsView(width int) string {
 	// Widest name, so the descriptions line up in a column of their own.
 	nameW := 0
 	for _, it := range p.items {
-		nameW = maxInt(nameW, len([]rune(it.Name)))
+		nameW = max(nameW, len([]rune(it.Name)))
 	}
-	nameW = minInt(nameW, 28)
+	nameW = min(nameW, 28)
 
 	// Only as many rows as the screen has room for, following the cursor. The
 	// shipped shell-toolbox page has 18 items, which runs off a 24-line
@@ -875,7 +874,7 @@ func (m *model) wizardItemsView(width int) string {
 		b.WriteString("  " + cursor + markSty.Render(marker) + " " +
 			nameSty.Render(pad(trunc(it.Name, nameW), nameW)))
 		if it.Desc != "" {
-			room := maxInt(width-nameW-12, 10)
+			room := max(width-nameW-12, 10)
 			b.WriteString("  " + descSty.Render(trunc(it.Desc, room)))
 		}
 		b.WriteString("\n")
@@ -907,23 +906,7 @@ func (m *model) wizardNotesView(width int) string {
 		it = p.items[w.cursor]
 	}
 	body := strings.Split(w.renderNotes(it, width), "\n")
-
-	if w.notesTop > len(body)-height {
-		w.notesTop = len(body) - height
-	}
-	if w.notesTop < 0 {
-		w.notesTop = 0
-	}
-	end := minInt(w.notesTop+height, len(body))
-
-	lines := append([]string{}, body[w.notesTop:end]...)
-	for len(lines) < height {
-		lines = append(lines, "")
-	}
-	for i, l := range lines {
-		lines[i] = lipgloss.NewStyle().MaxWidth(width).Render(l)
-	}
-	return strings.Join(lines, "\n")
+	return renderScrollViewport(body, &w.notesTop, width, height)
 }
 
 // renderNotes is the panel's content for one item: a heading naming the version
@@ -944,7 +927,7 @@ func (w *wizardSession) renderNotes(it Item, width int) string {
 
 	head := styTitle.Render(it.Name)
 	if it.NotesTitle != "" {
-		head += "  " + styDesc.Render(trunc(it.NotesTitle, maxInt(width-len([]rune(it.Name))-4, 10)))
+		head += "  " + styDesc.Render(trunc(it.NotesTitle, max(width-len([]rune(it.Name))-4, 10)))
 	}
 
 	var out string
@@ -1120,11 +1103,4 @@ func (m *model) wizardKeys() string {
 		}
 	}
 	return strings.Join(parts, styDesc.Render(" · "))
-}
-
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

@@ -20,7 +20,7 @@ jobs:
       - name: shellcheck
         run: |
           shellcheck --severity=warning -e SC1091 \
-            tools.sh install.sh lib/*.sh scripts/*.sh completion/tools.bash \
+            tools.sh install.sh lib/*.sh lib/distrobox-deps/*.sh scripts/*.sh completion/tools.bash \
             apps/gpu-unlock/gpu_unlock apps/gpu-unlock/gpu-unlock-{build,host} \
             apps/gpu-unlock/image-setup apps/gpu-unlock/boot/initramfs-* \
             apps/gpu-unlock/common.sh apps/gpu-unlock/host-bootstrap \

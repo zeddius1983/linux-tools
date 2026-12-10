@@ -28,6 +28,15 @@ command -v freeze >/dev/null || {
     echo "freeze not found: go install github.com/charmbracelet/freeze@latest" >&2
     exit 1
 }
+IM_CONVERT=""
+if command -v magick >/dev/null; then
+    IM_CONVERT="magick"
+elif command -v convert >/dev/null; then
+    IM_CONVERT="convert"
+else
+    echo "ImageMagick (magick or convert) not found" >&2
+    exit 1
+fi
 # The binary is rebuilt on every run, never reused because a file happens to be
 # there: a shot taken with a stale binary documents a layout that no longer
 # exists, and nothing about the image says so. `build-tui` already no-ops when
@@ -75,7 +84,7 @@ shot() {
         --background "#282828" --font.size 14 >/dev/null </dev/null
     # freeze renders at ~4000px; half that is plenty for a README and a quarter
     # of the bytes.
-    convert "$work/$name.png" -resize 1800x -strip "$out_dir/$name.png"
+    "$IM_CONVERT" "$work/$name.png" -resize 1800x -strip "$out_dir/$name.png"
     echo "  $out_dir/$name.png  ($(du -h "$out_dir/$name.png" | cut -f1))"
 }
 

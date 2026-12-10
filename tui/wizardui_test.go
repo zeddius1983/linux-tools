@@ -3,12 +3,12 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // keyPress builds the message the dashboard's key handler expects, so tests can
@@ -639,32 +639,10 @@ func TestWizardHeaderNamesTheAction(t *testing.T) {
 		header := strings.SplitN(m.wizardView(), "\n", 2)[0]
 		if !strings.Contains(header, "Wizard") || !strings.Contains(header, action) {
 			t.Errorf("%s: header = %q, want it to name both Wizard and the action",
-				action, stripStyles(header))
+				action, ansi.Strip(header))
 		}
 	}
 }
-
-// stripStyles removes SGR escapes so a failure prints something readable.
-func stripStyles(s string) string {
-	var b strings.Builder
-	for i := 0; i < len(s); i++ {
-		if s[i] == 0x1b {
-			for i < len(s) && s[i] != 'm' {
-				i++
-			}
-			continue
-		}
-		b.WriteByte(s[i])
-	}
-	return b.String()
-}
-
-// plain strips styling. Glamour styles a wrapped paragraph word by word, so
-// even a two-word phrase in rendered markdown is split by escape sequences and
-// no assertion about the text survives without this.
-var ansiSeq = regexp.MustCompile("\x1b\\[[0-9;:]*[mK]")
-
-func plain(s string) string { return ansiSeq.ReplaceAllString(s, "") }
 
 // notesSession is a resolved release page: two versions with notes, one extra
 // value without, exactly the shape a releases| page produces.
@@ -686,7 +664,7 @@ func TestWizardNotesPaneShowsSelectedRelease(t *testing.T) {
 	m.w, m.h = 110, 30
 	notesSession(t, m)
 
-	view := plain(m.wizardView())
+	view := ansi.Strip(m.wizardView())
 	if !strings.Contains(view, "Hy-MT2 support") || !strings.Contains(view, "a released thing") {
 		t.Errorf("the highlighted release's notes are missing:\n%s", view)
 	}
@@ -696,7 +674,7 @@ func TestWizardNotesPaneShowsSelectedRelease(t *testing.T) {
 
 	// Moving the cursor moves the notes with it.
 	m.wizardKey("j")
-	if view := plain(m.wizardView()); !strings.Contains(view, "an older note") ||
+	if view := ansi.Strip(m.wizardView()); !strings.Contains(view, "an older note") ||
 		strings.Contains(view, "a released thing") {
 		t.Errorf("the notes did not follow the cursor:\n%s", view)
 	}
@@ -710,7 +688,7 @@ func TestWizardNotesPlaceholderForNonRelease(t *testing.T) {
 	notesSession(t, m)
 	m.wizardKey("end")
 
-	if view := plain(m.wizardView()); !strings.Contains(view, "No release notes") {
+	if view := ansi.Strip(m.wizardView()); !strings.Contains(view, "No release notes") {
 		t.Errorf("no placeholder for a value with no release:\n%s", view)
 	}
 }
@@ -726,11 +704,11 @@ func TestWizardNotesPaneDroppedWhenNarrow(t *testing.T) {
 	if _, notesW := m.wizardPaneWidths(); notesW != 0 {
 		t.Errorf("notes pane drawn at width 60 (%d cells)", notesW)
 	}
-	if view := plain(m.wizardView()); strings.Contains(view, "a released thing") {
+	if view := ansi.Strip(m.wizardView()); strings.Contains(view, "a released thing") {
 		t.Errorf("notes drawn on a narrow terminal:\n%s", view)
 	}
 	// The versions themselves are never dropped.
-	if view := plain(m.wizardView()); !strings.Contains(view, "v1.0.5") {
+	if view := ansi.Strip(m.wizardView()); !strings.Contains(view, "v1.0.5") {
 		t.Errorf("the choice list is missing:\n%s", view)
 	}
 
@@ -857,19 +835,19 @@ func TestSwitchViewOnASingleViewStepIsANoOp(t *testing.T) {
 // The tab bar names both views in one tab, and the footer says how to switch.
 func TestAlternativeViewsInTabsAndFooter(t *testing.T) {
 	m := llamaSession(t)
-	if bar := plain(m.wizardTabsView()); !strings.Contains(bar, "Release/Build") {
+	if bar := ansi.Strip(m.wizardTabsView()); !strings.Contains(bar, "Release/Build") {
 		t.Errorf("tabs = %q, want a Release/Build tab", bar)
 	}
-	if keys := plain(m.wizardKeys()); strings.Contains(keys, "[/]") {
+	if keys := ansi.Strip(m.wizardKeys()); strings.Contains(keys, "[/]") {
 		t.Errorf("the GPU step offers [/]: %q", keys)
 	}
 	m.wizardKey("enter")
-	if keys := plain(m.wizardKeys()); !strings.Contains(keys, "[/] release/build") {
+	if keys := ansi.Strip(m.wizardKeys()); !strings.Contains(keys, "[/] release/build") {
 		t.Errorf("footer = %q, want the [/] hint", keys)
 	}
 	m.wizardKey("]")
 	m.wizardKey("enter")
-	if body := plain(m.wizardConfirmBody()); !strings.Contains(body, "LLAMA_REF=nightly (Build)") ||
+	if body := ansi.Strip(m.wizardConfirmBody()); !strings.Contains(body, "LLAMA_REF=nightly (Build)") ||
 		strings.Contains(body, "--build-arg") {
 		t.Errorf("review = %q, want LLAMA_REF=nightly (Build) and no raw flags", body)
 	}
@@ -901,5 +879,124 @@ func TestSessionCommandLine(t *testing.T) {
 	w.page().checked[0] = true
 	if got, want := w.commandLine(), "tools setup claude-code STATUSLINE=statusline"; got != want {
 		t.Errorf("claude-code ticked: %q, want %q", got, want)
+	}
+}
+
+// Filter mode must accept spaces and multi-byte runes, backspace rune-safely,
+// apply on Enter, and clear the filter on Esc.
+func TestFilterModeSpaceMultiByteAndEsc(t *testing.T) {
+	apps := []App{
+		{Name: "dev-toolbox", Description: "Dev Toolbox", Category: "Development"},
+		{Name: "café", Description: "Café App", Category: "Development"},
+	}
+	m := newModel(apps, t.TempDir(), "tools", false)
+
+	m.onKey(tea.KeyPressMsg{Code: '/', Text: "/"})
+	if !m.filtering {
+		t.Fatal("expected filtering mode after /")
+	}
+	m.onKey(tea.KeyPressMsg{Code: 'v', Text: "v"})
+	m.onKey(tea.KeyPressMsg{Code: tea.KeySpace})
+	m.onKey(tea.KeyPressMsg{Code: 't', Text: "t"})
+	if m.filter != "v t" {
+		t.Fatalf("filter = %q, want %q", m.filter, "v t")
+	}
+	if v := m.visible(); len(v) != 1 || v[0].Name != "dev-toolbox" {
+		t.Fatalf("visible = %+v, want dev-toolbox only", v)
+	}
+
+	// Non-ASCII rune input + rune-safe backspace.
+	m.onKey(tea.KeyPressMsg{Code: 'é', Text: "é"})
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	if m.filter != "v t" {
+		t.Fatalf("after non-ASCII + backspace, filter = %q, want %q", m.filter, "v t")
+	}
+
+	// Enter applies and keeps the filter.
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.filtering || m.filter != "v t" {
+		t.Fatalf("after enter: filtering=%v filter=%q", m.filtering, m.filter)
+	}
+
+	// Esc cancels and clears the filter.
+	m.onKey(tea.KeyPressMsg{Code: '/', Text: "/"})
+	m.onKey(tea.KeyPressMsg{Code: tea.KeyEscape})
+	if m.filtering || m.filter != "" {
+		t.Fatalf("after esc: filtering=%v filter=%q", m.filtering, m.filter)
+	}
+}
+
+// Replacing apps with fewer categories must clamp catIdx so visible() never panics.
+func TestReloadClampsCategoryIndex(t *testing.T) {
+	initial := []App{
+		{Name: "a", Category: "AI / LLM"},
+		{Name: "b", Category: "Development"},
+		{Name: "c", Category: "System"},
+	}
+	m := newModel(initial, t.TempDir(), "tools", false)
+	m.catIdx = 2
+	m.setApps([]App{{Name: "a", Category: "AI / LLM"}})
+	if m.catIdx != 0 {
+		t.Fatalf("catIdx = %d, want 0", m.catIdx)
+	}
+	if v := m.visible(); len(v) != 1 || v[0].Name != "a" {
+		t.Fatalf("visible = %+v, want [a]", v)
+	}
+	m.setApps(nil)
+	if v := m.visible(); len(v) != 0 {
+		t.Fatalf("visible = %+v, want empty", v)
+	}
+}
+
+func TestTableHostBadgeAndVersionColumn(t *testing.T) {
+	apps := []App{
+		{Name: "shell-toolbox", Description: "Shell Toolbox", Category: "Shell", HostOnly: true},
+		{Name: "codex-cli", Description: "Codex CLI", Category: "Shell", HasImage: true, HasBox: true,
+			Record: &InstallRecord{Release: "2.4.12"}},
+		{Name: "comfyui", Description: "ComfyUI", Category: "Shell", HasImage: true,
+			Record: &InstallRecord{Release: "master"}},
+	}
+
+	for _, tc := range []struct {
+		nerd      bool
+		wantBadge string
+	}{
+		{nerd: false, wantBadge: "(host)"},
+		{nerd: true, wantBadge: "\ue0b6\u029c\u1d0f\ua731\u1d1b\ue0b4"},
+	} {
+		m := newModel(apps, t.TempDir(), "tools", tc.nerd)
+		m.w, m.h = 120, 24
+		m.updates["codex-cli"] = appUpdate{State: updAvailable, Installed: "2.4.12", Latest: "2.5.0"}
+		m.updates["comfyui"] = appUpdate{State: updBranch, Installed: "master"}
+
+		view := ansi.Strip(m.tableView(m.tableWidth()))
+		if !strings.Contains(view, "VER.") {
+			t.Fatalf("nerd=%v: missing VER. header:\n%s", tc.nerd, view)
+		}
+		if !strings.Contains(view, "2.4.12 → 2.5.0") {
+			t.Errorf("nerd=%v: missing upgrade string in VER. column:\n%s", tc.nerd, view)
+		}
+		if !strings.Contains(view, "master") {
+			t.Errorf("nerd=%v: missing branch release in VER. column:\n%s", tc.nerd, view)
+		}
+
+		var hostLine string
+		for _, l := range strings.Split(view, "\n") {
+			if strings.Contains(l, "Shell Toolbox") {
+				hostLine = l
+				break
+			}
+		}
+		if strings.Count(hostLine, tc.wantBadge) != 2 {
+			t.Errorf("nerd=%v: expected %q badge in both IMAGE and BOX columns, got %q", tc.nerd, tc.wantBadge, hostLine)
+		}
+
+		// Even with a long upgrade string, narrow tables must not exceed their width.
+		narrow := ansi.Strip(m.tableView(minTableWidth))
+		for _, l := range strings.Split(narrow, "\n") {
+			if w := ansi.StringWidth(l); w > minTableWidth {
+				t.Errorf("nerd=%v: narrow table line %d cells wide (> %d): %q", tc.nerd, w, minTableWidth, l)
+			}
+		}
 	}
 }

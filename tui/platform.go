@@ -11,9 +11,8 @@ import (
 // hostDistro is the host's os-release ID (e.g. "linuxmint"), with ID_LIKE kept
 // so unknown derivatives can fall back to a parent distro's glyph.
 type hostDistro struct {
-	ID    string
-	Like  []string
-	Human string
+	ID   string
+	Like []string
 }
 
 var host = detectHostDistro()
@@ -30,7 +29,7 @@ func detectHostDistro() hostDistro {
 			return d
 		}
 	}
-	return hostDistro{ID: "linux", Human: "linux"}
+	return hostDistro{ID: "linux"}
 }
 
 func parseOSRelease(path string) (hostDistro, bool) {
@@ -53,15 +52,10 @@ func parseOSRelease(path string) (hostDistro, bool) {
 			d.ID = v
 		case "ID_LIKE":
 			d.Like = strings.Fields(v)
-		case "NAME":
-			d.Human = v
 		}
 	}
 	if d.ID == "" {
 		return hostDistro{}, false
-	}
-	if d.Human == "" {
-		d.Human = d.ID
 	}
 	return d, true
 }
@@ -84,51 +78,39 @@ const (
 	glyphDocker = "\uf308" // nf-linux-docker
 )
 
+var distroGlyphs = map[string]string{
+	"ubuntu":    "\uf31b",
+	"debian":    "\uf306",
+	"linuxmint": "\uf30e",
+	"arch":      "\uf303",
+	"cachyos":   "\uf303", // Arch-family, no logo of its own
+	"manjaro":   "\uf312",
+	"fedora":    "\uf30a",
+	"centos":    "\uf304",
+	"opensuse":  "\uf314",
+	"gentoo":    "\uf30d",
+	"alpine":    "\uf300",
+	"nixos":     "\uf313",
+}
+
 // distroGlyph maps an os-release ID to a Nerd Font logo, falling back through
 // ID_LIKE and finally to Tux. Only distros whose codepoints are known are
 // listed; everything else resolves through ID_LIKE (EndeavourOS and CachyOS to
 // Arch, Pop!_OS to Ubuntu) or lands on Tux, which is better than guessing a
 // codepoint and rendering tofu.
 func distroGlyph(id string, like []string) string {
-	glyphs := map[string]string{
-		"ubuntu":    "\uf31b",
-		"debian":    "\uf306",
-		"linuxmint": "\uf30e",
-		"arch":      "\uf303",
-		"cachyos":   "\uf303", // Arch-family, no logo of its own
-		"manjaro":   "\uf312",
-		"fedora":    "\uf30a",
-		"centos":    "\uf304",
-		"opensuse":  "\uf314",
-		"gentoo":    "\uf30d",
-		"alpine":    "\uf300",
-		"nixos":     "\uf313",
-	}
 	if id != "" {
-		if g, ok := glyphs[id]; ok {
+		if g, ok := distroGlyphs[id]; ok {
 			return g
 		}
 	}
 	for _, l := range like {
-		if g, ok := glyphs[l]; ok {
+		if g, ok := distroGlyphs[l]; ok {
 			return g
 		}
 	}
 	// Unknown, undetected, or a distro with no logo: generic Linux.
 	return glyphTux
-}
-
-// shortDistro trims an os-release ID to something that fits a narrow column.
-func shortDistro(id string) string {
-	switch id {
-	case "linuxmint":
-		return "mint"
-	case "endeavouros":
-		return "endeavour"
-	case "opensuse-tumbleweed", "opensuse-leap":
-		return "opensuse"
-	}
-	return id
 }
 
 // appGlyph is the marker shown beside an app's name: the container runtime for

@@ -26,28 +26,25 @@ func (i iconSet) category(name string) string {
 	}
 	switch name {
 	case "AI / LLM":
-		return " " // bolt
+		return "\uf0e7 " // bolt
 	case "Development":
-		return " " // code
+		return "\uf121 " // code
 	case "System":
-		return " " // cogs
+		return "\uf085 " // cogs
 	case "Browsers":
-		return " " // globe
+		return "\uf0ac " // globe
 	case "Communication":
-		return " " // comment
+		return "\uf075 " // comment
 	case "Shell":
-		return " " // terminal
+		return "\uf120 " // terminal
 	default:
-		return " " // bars
+		return "\uf0c9 " // bars
 	}
 }
 
 // image renders the IMAGE column for an app.
 func (i iconSet) image(a App) (string, lipgloss.Style) {
 	if a.HostOnly {
-		// Host-only apps have no image and no box. Left blank rather than
-		// marked: the platform glyph beside the name already says why, and a
-		// marker here reads as a value when there is none.
 		return "", styDesc
 	}
 	if a.HasImage {
@@ -101,21 +98,21 @@ func (i iconSet) distro(name string) string {
 	}
 	switch name {
 	case "Ubuntu":
-		return ""
+		return "\uf31b"
 	case "Linux Mint":
-		return ""
+		return "\uf30e"
 	case "CachyOS", "Arch", "Arch Linux":
-		return ""
+		return "\uf303"
 	case "Debian":
-		return ""
+		return "\uf306"
 	case "Fedora":
-		return ""
+		return "\uf30a"
 	case "openSUSE":
-		return ""
+		return "\uf314"
 	case "NixOS":
-		return ""
+		return "\uf313"
 	case "Alpine":
-		return ""
+		return "\uf300"
 	default:
 		// An unmapped distro must still say which one it is; a generic Tux
 		// glyph here would be indistinguishable from the next unmapped one.
@@ -153,14 +150,14 @@ func (i iconSet) distroColour(name string) color.Color {
 
 func (i iconSet) check() string {
 	if i.nerd {
-		return ""
+		return "\uf00c"
 	}
 	return "✓"
 }
 
 func (i iconSet) cross() string {
 	if i.nerd {
-		return ""
+		return "\uf00d"
 	}
 	return "✗"
 }

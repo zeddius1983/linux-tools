@@ -38,15 +38,17 @@ _tools_complete() {
             COMPREPLY=($(compgen -W "$apps" -- "$cur"))
             ;;
         *)
-            # setup/build/create take the app's wizard parameters as KEY=value:
-            # each page's param| name, or its arg| name when it has none.
             case "${COMP_WORDS[1]}" in
+                install) COMPREPLY=($(compgen -W "--dev --no-modify-rc" -- "$cur")); return ;;
+                update)  COMPREPLY=($(compgen -W "--version --check" -- "$cur")); return ;;
                 setup|build|create) ;;
                 *) return ;;
             esac
-            local page key params=""
+            local page actions key params=""
             for page in "$apps_dir/${COMP_WORDS[2]}"/wizard/[0-9][0-9]-*.*; do
                 [[ -f "$page" ]] || continue
+                actions="$(sed -n '3p' "$page" | tr -d '[:space:]')"
+                [[ -z "$actions" || ",$actions," == *",${COMP_WORDS[1]},"* ]] || continue
                 key="$(sed -n 's/^param|\([A-Za-z0-9_]*\).*/\1/p' "$page" | head -1)"
                 [[ -n "$key" ]] || key="$(sed -n 's/^arg|\([A-Za-z0-9_]*\).*/\1/p' "$page" | head -1)"
                 [[ -n "$key" && " $params" != *" $key= "* ]] && params+="$key= "

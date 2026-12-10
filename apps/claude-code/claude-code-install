@@ -45,7 +45,7 @@ edit_settings() {
         fi
     fi
     local tmp
-    tmp="$(mktemp)"
+    tmp="$(mktemp "$CLAUDE_DIR/.settings.XXXXXX")"
     jq "$filter" <<<"$current" > "$tmp"
     mv "$tmp" "$SETTINGS"
 }

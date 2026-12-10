@@ -219,6 +219,7 @@ for i in "${!parts[@]}"; do
   fi
 done
 [[ "$disp" == /* ]] || dir_display="${dir_display#/}"
+[[ -z "$dir_display" ]] && dir_display="/"
 
 # --- vcs: branch, ahead/behind and per-class change counts from a single git
 #     call, parsed in a single awk pass.

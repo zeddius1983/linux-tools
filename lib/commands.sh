@@ -57,9 +57,9 @@ record_install() {
             "$image" /usr/share/linux-tools/release 2>/dev/null | head -1 | tr -d '[:space:]')" || release=""
         [[ -n "$release" ]] || echo "==> Note: '$app' recorded no release; the dashboard cannot check it for updates" >&2
     fi
-    for tok in $(wizard_build_args "$app"); do
+    while IFS= read -r tok; do
         [[ "$tok" == --build-arg ]] || args+="${args:+ }$tok"
-    done
+    done < <(wizard_build_args "$app")
     mkdir -p "$dir" || return 0
     {
         printf 'RELEASE=%s\n' "$release"
@@ -106,7 +106,7 @@ cmd_create() {
 
 resolve_export_bin() {
     local box="$1" name="$2" output bin_path
-    if ! output=$(distrobox enter "$box" -- bash -c "command -pv '$name'"); then
+    if ! output=$(distrobox enter "$box" -- bash -c 'command -pv "$1"' _ "$name"); then
         echo "Error: binary lookup failed for '$name' in '$box'." >&2
         return 1
     fi
@@ -116,6 +116,33 @@ resolve_export_bin() {
         return 1
     fi
     printf '%s\n' "$bin_path"
+}
+
+write_desktop_entry() {
+    local app="$1" box="$2" name="$3" display_name="$4" exec_line="$5" terminal="$6" categories="$7" comment="$8" desktop_dir="$9"
+    local local_icon esc_display_name
+    local_icon=$(resolve_icon "$app" "$box" "$name")
+    esc_display_name=$(desktop_escape "$display_name")
+    cat > "$desktop_dir/${box}-${name}.desktop" << DESKTOPEOF
+[Desktop Entry]
+Name=${esc_display_name}
+Comment=${comment}
+Exec=${exec_line}
+Icon=${local_icon:-utilities-terminal}
+Terminal=${terminal}
+Type=Application
+Categories=${categories}
+DESKTOPEOF
+    echo "   Created: $desktop_dir/${box}-${name}.desktop"
+    [[ -n "$local_icon" ]] && echo "   Icon:    $local_icon" \
+        || echo "   Icon:    not found, place icon.png in apps/${app}/ to set one"
+}
+
+remove_box_shortcuts() {
+    local box="$1"
+    rm -f "$HOME/.local/share/applications/${box}"-*.desktop
+    rm -f "$HOME/.local/share/icons/hicolor/256x256/apps/${box}"-*.png
+    rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/${box}"-*.svg
 }
 
 cmd_export() {
@@ -145,8 +172,8 @@ cmd_export() {
 
     while IFS=: read -r type name extra <&3; do
         [[ -z "$type" || "$type" == \#* ]] && continue
-        name="$(echo "$name" | xargs)"
-        extra="$(echo "$extra" | xargs)"
+        name="$(trim "$name")"
+        extra="$(trim "$extra")"
         case "$type" in
             app)
                 local display_name="${extra:-$name}"
@@ -160,12 +187,14 @@ cmd_export() {
                     distrobox-export --app "$name" || return
                 local app_desktop="$HOME/.local/share/applications/${box}-${name}.desktop"
                 if [[ -f "$app_desktop" ]]; then
-                    sed -i "s|^Name=.*|Name=${display_name} (on ${box})|" "$app_desktop"
+                    local esc_repl
+                    esc_repl=$(sed_escape_repl "$display_name")
+                    sed -i "s|^Name=.*|Name=${esc_repl} (on ${box})|" "$app_desktop"
                     ! grep -q '^Comment=' "$app_desktop" && \
-                        sed -i "/^\[Desktop Entry\]/a Comment=Launching ${display_name} in ${box}" "$app_desktop"
+                        sed -i "/^\[Desktop Entry\]/a Comment=Launching ${esc_repl} in ${box}" "$app_desktop"
                     local icon
                     icon=$(resolve_icon "$app" "$box" "$name")
-                    [[ -n "$icon" ]] && sed -i "s|^Icon=.*|Icon=${icon}|" "$app_desktop"
+                    [[ -n "$icon" ]] && sed -i "s|^Icon=.*|Icon=$(sed_escape_repl "$icon")|" "$app_desktop"
                     # Remove duplicate exports with a different desktop ID but same Name
                     local canonical_name f
                     canonical_name=$(grep -m1 '^Name=' "$app_desktop" | cut -d= -f2-)
@@ -180,18 +209,13 @@ cmd_export() {
                 echo "==> Exporting binary '$name' to ~/.local/bin..."
                 local bin_path
                 bin_path=$(resolve_export_bin "$box" "$name") || return
-                distrobox enter "$box" -- distrobox-export --bin "$bin_path" --export-path ~/.local/bin || return
+                distrobox enter "$box" -- distrobox-export --bin "$bin_path" --export-path "$HOME/.local/bin" || return
                 ;;
             desktop)
                 local display_name="${extra:-$name}"
                 echo "==> Creating desktop entry for '$display_name'..."
-                local bin_path local_icon esc_display_name
-                local_icon=""
+                local bin_path app_exec app_flag
                 bin_path=$(resolve_export_bin "$box" "$name") || return
-                local_icon=$(resolve_icon "$app" "$box" "$name")
-                esc_display_name=$(desktop_escape "$display_name")
-
-                local app_exec app_flag
                 if [[ -n "$t_prefix" ]]; then
                     app_exec="${t_prefix} distrobox enter ${box} -- ${bin_path}"
                     app_flag="false"
@@ -199,42 +223,18 @@ cmd_export() {
                     app_exec="distrobox enter ${box} -- ${bin_path}"
                     app_flag="true"
                 fi
-                cat > "$desktop_dir/${box}-${name}.desktop" << DESKTOPEOF
-[Desktop Entry]
-Name=${esc_display_name}
-Comment=Launching $(desktop_escape "$name") in ${box}
-Exec=${app_exec}
-Icon=${local_icon:-utilities-terminal}
-Terminal=${app_flag}
-Type=Application
-Categories=Development;
-DESKTOPEOF
-                echo "   Created: $desktop_dir/${box}-${name}.desktop"
-                [[ -n "$local_icon" ]] && echo "   Icon:    $local_icon" \
-                    || echo "   Icon:    not found, place icon.png in apps/${app}/ to set one"
+                write_desktop_entry "$app" "$box" "$name" "$display_name" \
+                    "$app_exec" "$app_flag" "Development;" \
+                    "Launching $(desktop_escape "$name") in ${box}" "$desktop_dir"
                 ;;
             gui)
                 local display_name="${extra:-$name}"
                 echo "==> Creating GUI desktop entry for '$display_name'..."
-                local bin_path local_icon esc_display_name
-                local_icon=""
+                local bin_path
                 bin_path=$(resolve_export_bin "$box" "$name") || return
-                local_icon=$(resolve_icon "$app" "$box" "$name")
-                esc_display_name=$(desktop_escape "$display_name")
-
-                cat > "$desktop_dir/${box}-${name}.desktop" << DESKTOPEOF
-[Desktop Entry]
-Name=${esc_display_name}
-Comment=Launching ${esc_display_name} in ${box}
-Exec=distrobox enter ${box} -- ${bin_path}
-Icon=${local_icon:-utilities-terminal}
-Terminal=false
-Type=Application
-Categories=System;
-DESKTOPEOF
-                echo "   Created: $desktop_dir/${box}-${name}.desktop"
-                [[ -n "$local_icon" ]] && echo "   Icon:    $local_icon" \
-                    || echo "   Icon:    not found, place icon.png in apps/${app}/ to set one"
+                write_desktop_entry "$app" "$box" "$name" "$display_name" \
+                    "distrobox enter ${box} -- ${bin_path}" "false" "System;" \
+                    "Launching $(desktop_escape "$display_name") in ${box}" "$desktop_dir"
                 ;;
             *)
                 echo "Warning: unknown export type '$type'" >&2
@@ -289,9 +289,7 @@ cmd_rm() {
     distrobox rm --force "$box"
 
     echo "==> Removing desktop shortcuts for '$box'..."
-    rm -f "$HOME/.local/share/applications/${box}"-*.desktop
-    rm -f "$HOME/.local/share/icons/hicolor/256x256/apps/${box}"-*.png
-    rm -f "$HOME/.local/share/icons/hicolor/scalable/apps/${box}"-*.svg
+    remove_box_shortcuts "$box"
 
     while IFS= read -r path; do
         [[ -n "$path" && -e "$path" ]] || continue
@@ -318,21 +316,18 @@ cmd_setup() {
         return  # dispatcher (tools.sh) calls cmd_setup_finish next
     fi
 
-    if [[ -f "$APPS_DIR/$app/host-only" ]]; then
-        echo "==> Note: '$app' is a HOST-ONLY install."
-        echo "    Binaries → ~/.local/bin   Config → ~/.config/zsh/   Shell → ~/.zshrc"
-        echo ""
-    fi
     local renamed_from_file="$APPS_DIR/$app/renamed-from"
     if [[ -f "$renamed_from_file" ]]; then
-        local previous_app
+        local previous_app prev_box
         read -r previous_app < "$renamed_from_file"
         if [[ -n "$previous_app" && "$previous_app" != "$app" ]]; then
+            prev_box="$(box_name "$previous_app")"
             if box_exists "$previous_app"; then
                 stop_box_processes "$previous_app"
-                echo "==> Removing renamed Distrobox '$(box_name "$previous_app")'..."
-                distrobox rm --force "$(box_name "$previous_app")"
+                echo "==> Removing renamed Distrobox '$prev_box'..."
+                distrobox rm --force "$prev_box"
             fi
+            remove_box_shortcuts "$prev_box"
             if image_exists "$previous_app"; then
                 echo "==> Removing renamed image '$(image_name "$previous_app")'..."
                 $RUNTIME rmi "$(image_name "$previous_app")"
@@ -435,7 +430,7 @@ cmd_build_tui() {
             echo "Warning: host Go build failed; the dashboard is unavailable." >&2
             return 0
         }
-    elif command -v "$RUNTIME" &>/dev/null; then
+    elif [[ -n "${RUNTIME:-}" ]] && command -v "$RUNTIME" &>/dev/null; then
         tui_build_with_container || {
             echo "Warning: container build failed (no network on first run?);" >&2
             echo "         the dashboard is unavailable." >&2
@@ -545,7 +540,7 @@ migrate_icon_paths() {
         # <box>-<name>: the box is <app>-box, the rest is the export name.
         [[ "$base" == "$app-box-"* ]] || continue
         icon="$(install_bundled_icon "$APPS_DIR/$app/icon.$ext" "$app-box" "${base#"$app-box-"}" "$ext")" || continue
-        sed -i "s|^Icon=.*|Icon=${icon}|" "$f"
+        sed -i "s|^Icon=.*|Icon=$(sed_escape_repl "$icon")|" "$f"
     done
 }
 
@@ -638,6 +633,11 @@ cmd_update() {
             *) echo "Error: unknown option for update: $1" >&2; return 1 ;;
         esac
     done
+
+    if (( check_only )) && [[ -n "$req_version" ]]; then
+        echo "Error: --check cannot be combined with --version" >&2
+        return 1
+    fi
 
     if (( check_only )); then
         # The two install kinds are asked two different questions, because

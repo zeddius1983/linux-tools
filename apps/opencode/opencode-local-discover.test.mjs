@@ -104,3 +104,46 @@ test("FastFlowLM started by hand uses the loaded model's metadata only", async (
   })
   assert.deepEqual(models, [{ modelID: "loaded", context: 16384, output: 4096 }])
 })
+
+test("ignores malformed llmctl session ports, port 0, and trailing serve args", async (t) => {
+  const home = await mkdtemp(join(tmpdir(), "opencode-discovery-edge-"))
+  const env = { HOME: home, XDG_CONFIG_HOME: join(home, ".config") }
+  const original = Object.fromEntries(Object.keys(env).map((key) => [key, process.env[key]]))
+  Object.assign(process.env, env)
+  t.after(async () => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+    await rm(home, { recursive: true, force: true })
+  })
+
+  const config = join(env.XDG_CONFIG_HOME, "opencode")
+  await mkdir(config, { recursive: true })
+  await writeFile(join(config, "local-discover.json"), '{"ports":"0-1"}')
+
+  const sessions = join(home, ".local/state/llmctl/sessions")
+  await mkdir(sessions, { recursive: true })
+  await writeFile(join(sessions, "bad.json"), JSON.stringify({ started_unix: 1, command: ["flm"] }))
+  await writeFile(join(sessions, "trailing.json"), JSON.stringify({ port: 8081, started_unix: 2, command: ["flm", "serve"] }))
+
+  const probedPorts = []
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const u = new URL(url)
+    probedPorts.push(Number(u.port))
+    if (u.port === "8081" && u.pathname === "/v1/models") {
+      return Response.json({ data: [{ id: "flm-model", owned_by: "FastFlowLM" }] })
+    }
+    if (u.port === "8081" && u.pathname === "/api/ps") {
+      return Response.json({ models: [] })
+    }
+    return new Response(null, { status: 404 })
+  })
+
+  const providers = []
+  const stop = await plugin.setup({ provider: { transform: (transform) => transform({ add: (provider) => providers.push(provider) }) } })
+  t.after(stop)
+  assert.ok(!probedPorts.includes(0), "port 0 should not be probed")
+  assert.ok(probedPorts.every((p) => Number.isInteger(p) && p >= 1), `unexpected ports: ${probedPorts}`)
+  assert.equal(providers.length, 0)
+})

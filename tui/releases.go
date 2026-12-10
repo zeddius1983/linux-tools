@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -110,7 +111,7 @@ func fetchMatchingReleases(ctx context.Context, p Page) ([]ghRelease, error) {
 // fetchRelease looks up a single release by its tag.
 func fetchRelease(ctx context.Context, repo, tag string) (ghRelease, error) {
 	var r ghRelease
-	err := ghGet(ctx, fmt.Sprintf("%s/repos/%s/releases/tags/%s", ghAPIBase, repo, tag), &r)
+	err := ghGet(ctx, fmt.Sprintf("%s/repos/%s/releases/tags/%s", ghAPIBase, repo, url.PathEscape(tag)), &r)
 	return r, err
 }
 
@@ -269,10 +270,8 @@ func attachNotes(ctx context.Context, p Page, items []Item) {
 	// publishes a b#### release for nearly every commit, so its vX.Y.Z releases
 	// sit hundreds of entries apart and only the newest falls inside the list.
 	// It costs a request per miss, which is why the bulk list comes first.
-	var (
-		mu sync.Mutex
-		wg sync.WaitGroup
-	)
+	var missing []string
+	seen := make(map[string]bool)
 	for _, it := range items {
 		tag := notesTag(p.NotesTag, it.Name)
 		if _, ok := byTag[tag]; ok {
@@ -281,15 +280,25 @@ func attachNotes(ctx context.Context, p Page, items []Item) {
 		if _, ok := alias(it.Name); ok {
 			continue
 		}
+		if !seen[tag] {
+			seen[tag] = true
+			missing = append(missing, tag)
+		}
+	}
+	var (
+		mu sync.Mutex
+		wg sync.WaitGroup
+	)
+	for _, tag := range missing {
 		wg.Add(1)
-		go func() {
+		go func(tag string) {
 			defer wg.Done()
 			if r, err := fetchRelease(ctx, p.NotesRepo, tag); err == nil && !r.Draft && r.TagName == tag {
 				mu.Lock()
 				byTag[tag] = r
 				mu.Unlock()
 			}
-		}()
+		}(tag)
 	}
 	wg.Wait()
 

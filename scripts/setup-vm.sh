@@ -20,11 +20,12 @@ fi
 echo "==> Updating package lists..."
 sudo apt-get update -qq
 
-echo "==> Installing podman, curl, uidmap..."
+echo "==> Installing podman, curl, uidmap, flatpak..."
 sudo apt-get install -y --no-install-recommends \
     podman \
     curl \
-    uidmap        # required for rootless podman user namespaces
+    uidmap \
+    flatpak
 
 # ── Distrobox ────────────────────────────────────────────────────────────────
 
@@ -32,14 +33,6 @@ echo "==> Installing distrobox (latest via official installer)..."
 curl -fsSL https://raw.githubusercontent.com/89luca89/distrobox/main/install | sudo sh
 
 # ── Podman: rootless configuration ───────────────────────────────────────────
-
-# Allow podman to resolve images from docker.io without full registry prefix
-REGISTRIES_CONF="/etc/containers/registries.conf"
-if ! grep -q "unqualified-search-registries" "$REGISTRIES_CONF" 2>/dev/null; then
-    echo "==> Configuring podman unqualified search registries..."
-    echo 'unqualified-search-registries = ["docker.io"]' \
-        | sudo tee -a "$REGISTRIES_CONF" > /dev/null
-fi
 
 # Ensure subuid/subgid entries exist for the current user (needed for rootless)
 USER="${USER:-$(whoami)}"

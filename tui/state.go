@@ -23,15 +23,16 @@ type State struct {
 	Pages     map[string][]string // pagename -> selected item names
 }
 
+var shellQuoteReplacer = strings.NewReplacer(
+	`\`, `\\`,
+	`"`, `\"`,
+	"$", `\$`,
+	"`", "\\`",
+)
+
 // shellQuote renders a value safe to source from bash inside double quotes.
 func shellQuote(s string) string {
-	r := strings.NewReplacer(
-		`\`, `\\`,
-		`"`, `\"`,
-		"$", `\$`,
-		"`", "\\`",
-	)
-	return `"` + r.Replace(s) + `"`
+	return `"` + shellQuoteReplacer.Replace(s) + `"`
 }
 
 // varSuffix turns a page name like "00-statusline" into a shell-safe suffix.
@@ -67,16 +68,6 @@ func (s State) Render() string {
 	return b.String()
 }
 
-// Write persists the state file at an exact path, creating its directory if
-// needed. WriteNew is what the dashboard uses; this exists for callers that
-// have already chosen a path, and for tests.
-func (s State) Write(path string) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(path, []byte(s.Render()), 0o600)
-}
-
 // WriteNew creates a fresh state file and returns its path.
 //
 // bash *sources* this file, so a path another local user can influence is a
@@ -104,20 +95,53 @@ func (s State) WriteNew() (string, error) {
 	return f.Name(), nil
 }
 
-// stateDir is under $HOME on purpose.
+// cachePath resolves a path under $XDG_CACHE_HOME/linux-tools (or
+// ~/.cache/linux-tools).
 //
-// Distrobox shares $HOME between the container and the host, so a file written
-// here is visible to the bash backend even when the dashboard runs inside a
-// container. Neither /tmp nor $XDG_RUNTIME_DIR is guaranteed to be the same
-// filesystem across that boundary — and a state file the backend cannot read
-// means a setup that rebuilds the app while silently discarding every answer.
-func stateDir() (string, error) {
-	if base := os.Getenv("XDG_CACHE_HOME"); base != "" {
-		return filepath.Join(base, "linux-tools", "wizard"), nil
+// Distrobox shares $HOME between the container and the host, so files written
+// here are visible on both sides. Neither /tmp nor $XDG_RUNTIME_DIR is
+// guaranteed to be the same filesystem across that boundary.
+func cachePath(parts ...string) (string, error) {
+	base := os.Getenv("XDG_CACHE_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		base = filepath.Join(home, ".cache")
 	}
-	home, err := os.UserHomeDir()
+	elems := append([]string{base, "linux-tools"}, parts...)
+	return filepath.Join(elems...), nil
+}
+
+// writeCacheFile writes data atomically to path using a unique temp file.
+func writeCacheFile(path string, data []byte) {
+	if path == "" {
+		return
+	}
+	dir := filepath.Dir(path)
+	if os.MkdirAll(dir, 0o755) != nil {
+		return
+	}
+	f, err := os.CreateTemp(dir, filepath.Base(path)+".*.tmp")
 	if err != nil {
-		return "", err
+		return
 	}
-	return filepath.Join(home, ".cache", "linux-tools", "wizard"), nil
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+	}
+}
+
+func stateDir() (string, error) {
+	return cachePath("wizard")
 }

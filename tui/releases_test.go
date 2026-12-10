@@ -10,7 +10,7 @@ import (
 
 // releaseServer stands in for api.github.com, so the release tests never touch
 // the network — and never spend the caller's 60-per-hour anonymous rate limit.
-func releaseServer(t *testing.T, body string) string {
+func releaseServer(t *testing.T, body string) {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Single-tag lookups (attachNotes' fallback) find nothing here.
@@ -29,7 +29,6 @@ func releaseServer(t *testing.T, body string) string {
 	old := ghAPIBase
 	ghAPIBase = srv.URL
 	t.Cleanup(func() { ghAPIBase = old })
-	return srv.URL
 }
 
 const twoReleases = `[
@@ -303,5 +302,40 @@ func TestBuildArgItemsTagMatch(t *testing.T) {
 		Type: "buildarg", ArgName: "REF", ReleasesRepo: "owner/repo", TagMatch: "(",
 	}); err == nil {
 		t.Error("an invalid tag-match was accepted")
+	}
+}
+
+// attachNotes looks up multiple missing tags concurrently; run under -race to
+// verify there is no concurrent map read/write on byTag and tags with special
+// characters are path-escaped.
+func TestAttachNotesConcurrent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/repos/owner/repo/releases":
+			_, _ = w.Write([]byte(`[{"tag_name":"v1.0.0","body":"first"}]`))
+		case "/repos/owner/repo/releases/tags/v0.9.0":
+			_, _ = w.Write([]byte(`{"tag_name":"v0.9.0","body":"older"}`))
+		case "/repos/owner/repo/releases/tags/v0.8.0+build":
+			_, _ = w.Write([]byte(`{"tag_name":"v0.8.0+build","body":"plus"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	old := ghAPIBase
+	ghAPIBase = srv.URL
+	t.Cleanup(func() { ghAPIBase = old })
+
+	items := []Item{
+		{Name: "v1.0.0"},
+		{Name: "v0.9.0"},
+		{Name: "v0.8.0+build"},
+		{Name: "v0.9.0"}, // duplicate tag should not race or fail
+	}
+	attachNotes(context.Background(), Page{NotesRepo: "owner/repo"}, items)
+	if items[0].Notes != "first" || items[1].Notes != "older" || items[2].Notes != "plus" || items[3].Notes != "older" {
+		t.Fatalf("unexpected notes: %+v", items)
 	}
 }
