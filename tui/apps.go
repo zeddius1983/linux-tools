@@ -114,7 +114,7 @@ func sortApps(apps []App) {
 // Categories returns the category names present, in a stable preferred order
 // with any unknown ones appended alphabetically.
 func Categories(apps []App) []string {
-	preferred := []string{"AI / LLM", "Development", "System", "Browsers", "Communication", "Shell"}
+	preferred := []string{"AI / LLM", "Benchmarks", "Development", "System", "Browsers", "Communication", "Shell"}
 	seen := map[string]bool{}
 	for _, a := range apps {
 		seen[a.Category] = true

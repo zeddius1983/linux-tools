@@ -1,0 +1,394 @@
+#!/usr/bin/env bash
+# Friendly Terminal-Bench 4 runner for local OpenAI-compatible LLM servers.
+# Wraps `harbor run` with sane defaults for local models (terminus-2 agent,
+# Podman/Docker auto-detection, local server discovery, and model_info context
+# configuration).
+set -euo pipefail
+
+DEFAULT_DATASET="terminal-bench/terminal-bench@4.1.0"
+DEFAULT_AGENT="terminus-2"
+DEFAULT_CONCURRENCY="1"
+DEFAULT_CONTEXT="32768"
+
+usage() {
+    cat <<'EOF'
+Usage: tbench [OPTIONS] [-- EXTRA_HARBOR_ARGS...]
+
+Run Terminal-Bench 4 against a local (or remote) OpenAI-compatible LLM server
+via Harbor.
+
+Discovery:
+  --list-models             Scan localhost for running OpenAI-compatible servers
+                            (ports 8000-8099, 1234, 52625-52634) and print
+                            their URLs, models, and detected context lengths
+  --list-tasks              List all task names in the selected dataset (-d)
+
+Model & server options:
+  --url URL                 OpenAI-compatible base URL (e.g. http://localhost:8080/v1)
+                            Auto-detected if exactly one local server is running
+  -m, --model MODEL         Model ID (auto-detected from <url>/models if omitted;
+                            prefixed with openai/ automatically for LiteLLM)
+  -c, --context TOKENS      Context window passed to terminus-2 model_info
+                            (default: auto-detected from server, else 32768)
+  --max-output TOKENS       Max output tokens for model_info
+                            (default: min(8192, context / 4))
+
+Benchmark options:
+  -d, --dataset DATASET     Harbor dataset (default: terminal-bench/terminal-bench@4.1.0)
+  -a, --agent AGENT         Harbor agent (default: terminus-2)
+  -e, --env ENV             Sandbox runtime: podman or docker (default: auto)
+  -t, --task PATTERN        Include only matching task name/glob (repeatable)
+  -l, --limit N             Run at most N tasks from the dataset
+  -n, --concurrency N       Concurrent tasks (default: 1 for local models)
+  -k, --attempts N          Attempts per task (default: 1)
+  -o, --jobs-dir DIR        Directory for job outputs (default: ./jobs)
+  --dry-run                 Print the resolved `harbor run` command and exit
+  -h, --help                Show this help
+
+Examples:
+  # Discover running local servers (llama-server, vLLM, LM Studio, Strata, FLM)
+  tbench --list-models
+
+  # Auto-detect the running local server and run 1 task as a smoke test
+  tbench -l 1
+
+  # Target llama-server explicitly with 64k context on tasks matching a glob
+  tbench --url http://localhost:8080/v1 --context 65536 -t '*git*'
+
+  # Target vLLM with concurrency 4 across the full Terminal-Bench 4.1 suite
+  tbench --url http://localhost:8000/v1 -m Qwen/Qwen3-Coder-30B-A3B-Instruct -n 4
+
+  # Pass extra flags directly to `harbor run` (e.g. Harbor's own preflight dry run)
+  tbench --url http://localhost:8080/v1 -l 1 -- --dry-run
+EOF
+}
+
+# Probe local OpenAI-compatible servers using Python inside the Harbor venv
+# (fast concurrent socket check + /v1/models and /props inspection).
+discover_servers() {
+    /opt/harbor/venv/bin/python - "$@" <<'PY'
+import concurrent.futures
+import json
+import socket
+import sys
+import urllib.request
+
+ports = list(range(8000, 8100)) + [1234] + list(range(52625, 52635))
+
+def port_open(port: int) -> int | None:
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.settimeout(0.15)
+    try:
+        if s.connect_ex(("127.0.0.1", port)) == 0:
+            return port
+    finally:
+        s.close()
+    return None
+
+def fetch_json(url: str, timeout: float = 1.5):
+    req = urllib.request.Request(url, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+def probe(port: int):
+    base = f"http://localhost:{port}/v1"
+    try:
+        data = fetch_json(f"{base}/models")
+    except Exception:
+        return None
+    items = data.get("data") if isinstance(data, dict) else None
+    if not isinstance(items, list) or not items:
+        return None
+    props_ctx = None
+    try:
+        props = fetch_json(f"http://localhost:{port}/props", timeout=0.8)
+        if isinstance(props, dict):
+            dgs = props.get("default_generation_settings") or {}
+            props_ctx = dgs.get("n_ctx") or props.get("n_ctx")
+    except Exception:
+        pass
+    models = []
+    for m in items:
+        if not isinstance(m, dict) or not m.get("id"):
+            continue
+        ctx = (
+            m.get("max_model_len")
+            or m.get("context_length")
+            or (m.get("meta") or {}).get("n_ctx_train")
+            or props_ctx
+        )
+        models.append({"id": m["id"], "context": int(ctx) if isinstance(ctx, (int, float)) and ctx > 0 else None})
+    if not models:
+        return None
+    return {"port": port, "url": base, "models": models}
+
+with concurrent.futures.ThreadPoolExecutor(max_workers=32) as ex:
+    open_ports = [p for p in ex.map(port_open, ports) if p is not None]
+
+found = []
+if open_ports:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(open_ports)) as ex:
+        for res in ex.map(probe, open_ports):
+            if res:
+                found.append(res)
+
+found.sort(key=lambda r: r["port"])
+if "--json" in sys.argv:
+    print(json.dumps(found))
+else:
+    if not found:
+        print("No running local OpenAI-compatible servers found (checked ports 8000-8099, 1234, 52625-52634).")
+        sys.exit(1)
+    for s in found:
+        for m in s["models"]:
+            ctx = f"{m['context']} ctx" if m["context"] else "ctx unknown"
+            print(f"{s['url']}  model={m['id']}  ({ctx})")
+PY
+}
+
+probe_url_first_model() {
+    local url="$1"
+    /opt/harbor/venv/bin/python - "$url" <<'PY'
+import json
+import sys
+import urllib.parse
+import urllib.request
+
+base = sys.argv[1].rstrip("/")
+parsed = urllib.parse.urlparse(base)
+root = f"{parsed.scheme}://{parsed.netloc}"
+
+def fetch(u: str, timeout: float = 2.0):
+    req = urllib.request.Request(u, headers={"Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+try:
+    data = fetch(f"{base}/models")
+except Exception as exc:
+    print(f"error: failed to query {base}/models: {exc}", file=sys.stderr)
+    sys.exit(1)
+
+items = data.get("data") if isinstance(data, dict) else None
+if not isinstance(items, list) or not items:
+    print(f"error: {base}/models returned no models", file=sys.stderr)
+    sys.exit(1)
+
+m = items[0]
+ctx = m.get("max_model_len") or m.get("context_length") or (m.get("meta") or {}).get("n_ctx_train")
+if not ctx:
+    try:
+        props = fetch(f"{root}/props", timeout=0.8)
+        if isinstance(props, dict):
+            dgs = props.get("default_generation_settings") or {}
+            ctx = dgs.get("n_ctx") or props.get("n_ctx")
+    except Exception:
+        pass
+
+print(json.dumps({"id": m["id"], "context": int(ctx) if isinstance(ctx, (int, float)) and ctx > 0 else None}))
+PY
+}
+
+list_tasks() {
+    local dataset="$1"
+    /opt/harbor/venv/bin/python - "$dataset" <<'PY'
+import asyncio
+import sys
+from harbor.registry.client.package import PackageDatasetClient
+
+dataset = sys.argv[1]
+client = PackageDatasetClient()
+meta = asyncio.run(client.get_dataset_metadata(dataset))
+task_ids = getattr(meta, "task_ids", None) or []
+names = sorted(str(getattr(t, "name", t)) for t in task_ids)
+for name in names:
+    print(name)
+PY
+}
+
+URL=""
+MODEL=""
+CONTEXT=""
+MAX_OUTPUT=""
+DATASET="$DEFAULT_DATASET"
+AGENT="$DEFAULT_AGENT"
+ENV_TYPE=""
+CONCURRENCY="$DEFAULT_CONCURRENCY"
+LIMIT=""
+ATTEMPTS="1"
+JOBS_DIR=""
+DRY_RUN=0
+LIST_MODELS=0
+LIST_TASKS=0
+declare -a TASKS=()
+declare -a EXTRA_ARGS=()
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --list-models) LIST_MODELS=1; shift ;;
+        --list-tasks) LIST_TASKS=1; shift ;;
+        --url) URL="${2:?--url requires a value}"; shift 2 ;;
+        -m|--model) MODEL="${2:?--model requires a value}"; shift 2 ;;
+        -c|--context) CONTEXT="${2:?--context requires a value}"; shift 2 ;;
+        --max-output) MAX_OUTPUT="${2:?--max-output requires a value}"; shift 2 ;;
+        -d|--dataset) DATASET="${2:?--dataset requires a value}"; shift 2 ;;
+        -a|--agent) AGENT="${2:?--agent requires a value}"; shift 2 ;;
+        -e|--env) ENV_TYPE="${2:?--env requires a value}"; shift 2 ;;
+        -t|--task) TASKS+=("${2:?--task requires a value}"); shift 2 ;;
+        -l|--limit) LIMIT="${2:?--limit requires a value}"; shift 2 ;;
+        -n|--concurrency) CONCURRENCY="${2:?--concurrency requires a value}"; shift 2 ;;
+        -k|--attempts) ATTEMPTS="${2:?--attempts requires a value}"; shift 2 ;;
+        -o|--jobs-dir) JOBS_DIR="${2:?--jobs-dir requires a value}"; shift 2 ;;
+        --dry-run) DRY_RUN=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; EXTRA_ARGS+=("$@"); break ;;
+        *) EXTRA_ARGS+=("$1"); shift ;;
+    esac
+done
+
+if (( LIST_MODELS )); then
+    discover_servers
+    exit $?
+fi
+
+if (( LIST_TASKS )); then
+    list_tasks "$DATASET"
+    exit $?
+fi
+
+# Auto-detect container environment: prefer Podman when its socket is present
+# (standard on homelab hosts), otherwise Docker if /var/run/docker.sock exists.
+if [[ -z "$ENV_TYPE" ]]; then
+    uid="$(id -u)"
+    podman_sock="${XDG_RUNTIME_DIR:-/run/user/${uid}}/podman/podman.sock"
+    if [[ -S "$podman_sock" ]]; then
+        ENV_TYPE="podman"
+    elif [[ -S /var/run/docker.sock ]]; then
+        ENV_TYPE="docker"
+    else
+        ENV_TYPE="podman"
+    fi
+fi
+
+# Auto-detect a single running local server if neither --url nor --model was given.
+DETECTED_CTX=""
+if [[ -z "$URL" && -z "$MODEL" ]]; then
+    found_json="$(discover_servers --json)"
+    count="$(printf '%s' "$found_json" | jq 'length')"
+    if [[ "$count" -eq 1 ]]; then
+        URL="$(printf '%s' "$found_json" | jq -r '.[0].url')"
+        MODEL="$(printf '%s' "$found_json" | jq -r '.[0].models[0].id')"
+        DETECTED_CTX="$(printf '%s' "$found_json" | jq -r '.[0].models[0].context // empty')"
+        printf 'Detected local server: %s (model: %s)\n' "$URL" "$MODEL" >&2
+    elif [[ "$count" -gt 1 ]]; then
+        printf 'error: multiple local servers found; pick one with --url:\n' >&2
+        discover_servers >&2 || true
+        exit 1
+    else
+        printf 'error: no --url or --model given, and no local LLM server detected.\n' >&2
+        printf 'Start a local server (e.g. llama-server, vllm, lmstudio) or pass --url / --model.\n' >&2
+        exit 1
+    fi
+fi
+
+# Normalize --url (append /v1 if no path component was supplied).
+if [[ -n "$URL" ]]; then
+    URL="${URL%/}"
+    if [[ "$URL" != */v1 && "$URL" != */v1/* ]]; then
+        URL="${URL}/v1"
+    fi
+    if [[ -z "$MODEL" || -z "$CONTEXT" ]]; then
+        if [[ -n "$MODEL" ]]; then
+            info_json="$(probe_url_first_model "$URL" 2>/dev/null || true)"
+        else
+            info_json="$(probe_url_first_model "$URL" || true)"
+        fi
+        if [[ -n "$info_json" ]]; then
+            if [[ -z "$MODEL" ]]; then
+                MODEL="$(printf '%s' "$info_json" | jq -r '.id')"
+                printf 'Detected model at %s: %s\n' "$URL" "$MODEL" >&2
+            fi
+            if [[ -z "$DETECTED_CTX" ]]; then
+                DETECTED_CTX="$(printf '%s' "$info_json" | jq -r '.context // empty')"
+            fi
+        elif [[ -z "$MODEL" ]]; then
+            printf 'error: could not auto-detect model from %s; pass --model explicitly.\n' "$URL" >&2
+            exit 1
+        fi
+    fi
+fi
+
+# Prefix openai/ for LiteLLM when targeting a local OpenAI-compatible URL and
+# the model name doesn't already carry a known LiteLLM provider prefix.
+if [[ -n "$URL" && -n "$MODEL" ]]; then
+    case "$MODEL" in
+        openai/*|hosted_vllm/*|ollama/*|ollama_chat/*|anthropic/*|gemini/*|openrouter/*|vllm/*) ;;
+        *) MODEL="openai/${MODEL}" ;;
+    esac
+fi
+
+CONTEXT="${CONTEXT:-${DETECTED_CTX:-$DEFAULT_CONTEXT}}"
+if [[ -z "$MAX_OUTPUT" ]]; then
+    quarter=$(( CONTEXT / 4 ))
+    if (( quarter > 8192 )); then
+        MAX_OUTPUT=8192
+    elif (( quarter < 1024 )); then
+        MAX_OUTPUT=1024
+    else
+        MAX_OUTPUT="$quarter"
+    fi
+fi
+
+declare -a CMD=(
+    harbor run
+    -d "$DATASET"
+    -e "$ENV_TYPE"
+    -a "$AGENT"
+    -m "$MODEL"
+    -n "$CONCURRENCY"
+    -k "$ATTEMPTS"
+)
+
+if [[ -n "$JOBS_DIR" ]]; then
+    CMD+=(-o "$JOBS_DIR")
+fi
+
+if [[ -n "$LIMIT" ]]; then
+    CMD+=(-l "$LIMIT")
+fi
+
+for task in "${TASKS[@]}"; do
+    # Harbor package datasets qualify task names as `org/task-name` (e.g.
+    # `terminal-bench/music-harmony`), while legacy/local datasets use bare
+    # `task-name`. Passing both lets `-t music-harmony` work everywhere.
+    if [[ "$task" != */* && "$task" != \** ]]; then
+        CMD+=(-i "$task" -i "*/${task}")
+    else
+        CMD+=(-i "$task")
+    fi
+done
+
+if [[ -n "$URL" ]]; then
+    export OPENAI_API_BASE="$URL"
+    export OPENAI_API_KEY="${OPENAI_API_KEY:-local}"
+    if [[ "$AGENT" == "terminus-2" || "$AGENT" == "terminus" ]]; then
+        CMD+=(--ak "api_base=${URL}")
+        model_info="$(printf '{"max_input_tokens":%d,"max_output_tokens":%d,"input_cost_per_token":0,"output_cost_per_token":0,"cache_creation_input_token_cost":0,"cache_read_input_token_cost":0}' "$CONTEXT" "$MAX_OUTPUT")"
+        CMD+=(--ak "model_info=${model_info}")
+    fi
+fi
+
+if (( ${#EXTRA_ARGS[@]} > 0 )); then
+    CMD+=("${EXTRA_ARGS[@]}")
+fi
+
+if (( DRY_RUN )); then
+    if [[ -n "$URL" ]]; then
+        printf 'OPENAI_API_BASE=%q OPENAI_API_KEY=%q ' "$OPENAI_API_BASE" "$OPENAI_API_KEY"
+    fi
+    printf '%q ' "${CMD[@]}"
+    printf '\n'
+    exit 0
+fi
+
+exec "${CMD[@]}"

@@ -1,0 +1,6 @@
+Select Harbor release
+Choose a Harbor release to install (used to run Terminal-Bench 4):
+setup,build
+arg|HARBOR_RELEASE
+releases|harbor-framework/harbor
+tag-match|^v[0-9]+\.[0-9]+\.[0-9]+$

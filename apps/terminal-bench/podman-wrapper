@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Wrapper around podman-remote + standalone Docker Compose V2 so Harbor's
+# `-e podman` environment can orchestrate task containers on the host's
+# rootless Podman daemon from inside terminal-bench-box without requiring
+# docker-compose or podman-compose on the host.
+set -euo pipefail
+
+uid="$(id -u)"
+sock="${XDG_RUNTIME_DIR:-/run/user/${uid}}/podman/podman.sock"
+
+if [[ ! -S "$sock" ]] && [[ -f /run/.containerenv ]]; then
+    # Best-effort: start the host's user podman.socket if it is installed but
+    # not yet active. Never redirect stderr on sudo, and here we only touch
+    # the user systemd unit (no sudo).
+    distrobox-host-exec systemctl --user start podman.socket 2>/dev/null || true
+fi
+
+if [[ ! -S "$sock" ]]; then
+    printf 'error: Podman API socket not found at %s\n' "$sock" >&2
+    printf 'Enable it on the host with:\n  systemctl --user enable --now podman.socket\n' >&2
+    exit 1
+fi
+
+export CONTAINER_HOST="unix://${sock}"
+export DOCKER_HOST="unix://${sock}"
+
+if [[ "${1:-}" == "compose" ]]; then
+    shift
+    exec /usr/bin/docker-compose "$@"
+fi
+
+exec /usr/bin/podman-remote --url "unix://${sock}" "$@"
