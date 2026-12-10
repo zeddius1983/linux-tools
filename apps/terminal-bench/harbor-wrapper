@@ -1,17 +1,8 @@
 #!/usr/bin/env bash
 # Wrapper for the Harbor CLI inside terminal-bench-box.
-# Points DOCKER_HOST / CONTAINER_HOST at the host's rootless Podman socket when
-# present and DOCKER_HOST is not already set.
+# Do not override DOCKER_HOST here: `/usr/bin/podman` sets CONTAINER_HOST and
+# DOCKER_HOST for `-e podman`, while `-e docker` must keep talking to the
+# host's Docker daemon (or whatever DOCKER_HOST/DOCKER_CONTEXT the user set).
 set -euo pipefail
-
-uid="$(id -u)"
-podman_sock="${XDG_RUNTIME_DIR:-/run/user/${uid}}/podman/podman.sock"
-
-if [[ -z "${DOCKER_HOST:-}" ]] && [[ -S "$podman_sock" ]]; then
-    export DOCKER_HOST="unix://${podman_sock}"
-fi
-if [[ -z "${CONTAINER_HOST:-}" ]] && [[ -S "$podman_sock" ]]; then
-    export CONTAINER_HOST="unix://${podman_sock}"
-fi
 
 exec /opt/harbor/venv/bin/harbor "$@"
